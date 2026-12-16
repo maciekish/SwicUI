@@ -1,16 +1,7 @@
 local _, UI = ...
 -- This is the only exported global. All UI state belongs to individual windows.
 SwicUI = UI
-UI.version = "1.3.1"
-UI.media = "Interface\\AddOns\\SwicUI\\Media\\"
-local gold, mint, amber = {1,.82,.52}, {.49,.89,.77}, {1,.73,.41}
-local white, dim, edge = {.94,.96,1}, {.65,.73,.84}, {.18,.24,.33}
-local night, field = {.046,.072,.125}, {.105,.15,.226}
-local W, H = 384, 42
-local HEADER, SUBHEADER = 24, 22
-
-UI.colors = {gold=gold, mint=mint, amber=amber, white=white, dim=dim, edge=edge, night=night, field=field}
-UI.width, UI.rowHeight, UI.headerHeight, UI.subheaderHeight = W, H, HEADER, SUBHEADER
+UI.version = "1.4.0"
 
 function UI.scalePercent(value)
     return math.max(65, math.min(125, 5*math.floor((tonumber(value) or 75)/5 + .5)))

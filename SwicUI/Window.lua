@@ -1,66 +1,103 @@
 local _, UI = ...
-local c = UI.colors
-local gold,mint,white,dim,edge,night = c.gold,c.mint,c.white,c.dim,c.edge,c.night
-local W, ramp = UI.width, UI.ramp
+local ramp = UI.ramp
+
+-- Interpolate between true outline glyphs. Unlike rotating a texture these
+-- remain pixel aligned at all scales; no update handler runs while idle.
+local function turn(button,icon,frames,duration)
+    local pos,from,target,elapsed = 0,0,0,0
+    local function set(value)
+        pos = value
+        local i = math.floor(pos+.5)%#frames+1
+        icon:SetText(frames:sub(i,i))
+    end
+    local function finish()
+        button:SetScript("OnUpdate",nil)
+        set(target)
+    end
+    local function tick(_,dt)
+        elapsed = elapsed+dt
+        local t = ramp(elapsed/duration)
+        if t==1 then finish(); return end
+        set(from+(target-from)*t*t*(3-2*t))
+    end
+    button:SetScript("OnHide",finish)
+    return function(goal,snap)
+        if not goal then
+            pos = pos%#frames
+            goal = #frames*2
+        elseif goal==target and not snap then return end
+        from,target,elapsed = pos,goal,0
+        if snap or from==target then finish() else button:SetScript("OnUpdate",tick) end
+    end
+end
 
 -- A sibling, not a child of the window: Escape and ordinary close actions
 -- can hide the whole panel without ever dismissing the bar.
 local function drawerBar(ui,opts,db,layout,toggleDrawer)
     local fill,label,button,symbol = ui.fill,ui.label,ui.button,ui.symbol
+    local m,c = ui.theme.metrics,ui.theme.colors
+    local W,H,B = m.width,m.drawerHeight,m.drawerButton
     local L = opts.translate
     local bar = CreateFrame("Frame",opts.id.."Bar",UIParent)
     bar:Hide()
     bar:SetFrameStrata("MEDIUM")
     bar:SetRoundLayoutToNearestPixel(true)
     bar:SetScale(db.scalePercent/100)
-    bar:SetSize(W,42)
+    bar:SetSize(W,H)
     bar:SetMovable(true)
     bar:SetClampedToScreen(true)
     bar:EnableMouse(true)
     bar:RegisterForDrag("LeftButton")
-    fill(bar,-1,-1,W+2,44,edge)
-    fill(bar,0,0,W,42,night,"BORDER")
-    -- Crop the center of the full-height artwork without stretching it.
-    local background = opts.drawerBackground or opts.background
-    if background then
-        local backdrop = ui.art(bar,background,0,0,W,42)
-        backdrop:SetTexCoord(0,1,24/88,66/88)
-    end
-    ui.logo(bar,10,5,31)
-    label(bar,50,0,132,40,14,gold,"LEFT",opts.brand)
-    local count = label(bar,200,0,91,40,15,white,"RIGHT")
-    local progress = fill(bar,0,40,W,2,mint,"ARTWORK")
-    local settings = button(bar,302,0,40,40,function() opts.open(opts.settings) end)
-    symbol(settings,"G",0,0,40,40,21,background and white or dim)
-    local toggle = button(bar,343,0,40,40,toggleDrawer)
-    local chevron = symbol(toggle,"D",0,0,40,40,18,gold)
-    local function pointChevron()
-        chevron:SetText(bar.expanded ~= bar.growsUp and "U" or "D")
+    fill(bar,-m.frame,-m.frame,W+2*m.frame,H+2*m.frame,c.edge)
+    fill(bar,0,0,W,H,c.night,"BORDER")
+    ui.backdrop(bar,"drawer",0,0,W,H)
+    ui.corners(bar,W)
+    ui.logo(bar,m.barInset,math.ceil((H-m.drawerLogo)/2)-1,m.drawerLogo)
+    local gearX = W-2*B-2
+    label(bar,m.barTitleInset,0,gearX-m.barTitleInset-120,B,"barTitle",c.gold,"LEFT",opts.brand)
+    local count = label(bar,gearX-102,0,91,B,"count",c.white,"RIGHT")
+    local progress = fill(bar,0,H-m.progress,W,m.progress,c.mint,"ARTWORK")
+    local spin
+    local settings = button(bar,gearX,0,B,B,function()
+        spin()
+        opts.open(opts.settings)
+    end)
+    local gear = symbol(settings,"G",0,0,B,B,"gear",c.white)
+    spin = turn(settings,gear,"Gopqrstu",.32)
+    local toggle = button(bar,W-B-1,0,B,B,toggleDrawer)
+    local chevron = symbol(toggle,"D",0,0,B,B,"chevron",c.gold)
+    local flip = turn(toggle,chevron,"DabcdefgVhijklmnU",.20)
+    function bar:PointChevron(expanded,snap)
+        self.expanded = not not expanded
+        flip(self.expanded ~= self.growsUp and 16 or 0,snap)
     end
     function bar:Update(state,expanded)
         settings.tip = L("Settings")
-        self.expanded = not not expanded
-        pointChevron()
+        self:PointChevron(expanded)
         local n = state.total-state.missing
         local separator = state.total >= 100 and "/" or " / "
         count:SetText(state.loading and "…" or state.total > 0 and n..separator..state.total or "")
-        count:SetTextColor(unpack(n > 0 and n == state.total and mint or white))
+        self.complete = n > 0 and n == state.total
+        self:RefreshTheme()
         progress:SetShown(n > 0 and not state.loading)
         progress:SetWidth(math.max(1,W*n/math.max(1,state.total)))
+    end
+    function bar:RefreshTheme()
+        count:SetTextColor(unpack(self.complete and c.mint or c.white))
     end
     function bar:Place()
         local scale = db.scalePercent/100
         self:SetScale(scale)
         -- Legacy top-left offsets counted downward from the top.
         local anchor = db.drawerAnchor or "TOPLEFT"
-        local y = db.drawerAnchor and db.drawerY or -(db.drawerY or (42+opts.slot*54))
+        local y = db.drawerAnchor and db.drawerY or -(db.drawerY or (H+opts.slot*(H+12)))
         self:ClearAllPoints()
         self:SetPoint(anchor,UIParent,anchor,(db.drawerX or 42)/scale,y/scale)
         local below = self:GetBottom()
         local above = UIParent:GetHeight()/scale-self:GetTop()
         self.growsUp = below < 600 and above > below
         self.room = self.growsUp and above or below
-        pointChevron()
+        self:PointChevron(self.expanded,true)
     end
     bar:SetScript("OnDragStart",function(self) self:StartMoving() end)
     bar:SetScript("OnDragStop",function(self)
@@ -94,7 +131,11 @@ function UI.new(opts,db)
     opts.slot = slots[opts.id]
     db.enabled = db.enabled or {}
     db.scalePercent = UI.scalePercent(db.scalePercent)
-    local ui, L = UI.widgets(opts), opts.translate
+    local theme = UI.resolveTheme(db.theme,opts)
+    local m,c = theme.metrics,theme.colors
+    local W,H = m.width,m.windowHeaderHeight
+    local gold,mint,white,dim,edge,night = c.gold,c.mint,c.white,c.dim,c.edge,c.night
+    local ui, L = UI.widgets(opts,theme), opts.translate
     local place,fill,button,label,symbol = ui.place,ui.fill,ui.button,ui.label,ui.symbol
     local f = CreateFrame("Frame", opts.id.."Panel", UIParent)
     f:Hide()
@@ -150,13 +191,13 @@ function UI.new(opts,db)
         tex:SetColorTexture(unpack(color))
         return tex
     end
-    local shadow = background(3, {0,0,0,.48}, "BACKGROUND")
+    local shadow = background(m.shadow, c.shadow, "BACKGROUND")
     shadow:SetShown(not drawer)
-    background(1, edge, "BORDER")
-    background(0, night, "ARTWORK")
+    local border = background(m.frame, edge, "BORDER")
+    local canvas = background(0, night, "ARTWORK")
     local body = CreateFrame("Frame", nil, f)
     body:SetAllPoints(f)
-    local top = place(CreateFrame("Frame", nil, body), 0,0,W,88)
+    local top = place(CreateFrame("Frame", nil, body), 0,0,W,H)
     top:EnableMouse(true)
     top:RegisterForDrag("LeftButton")
     local moving
@@ -170,14 +211,15 @@ function UI.new(opts,db)
         position()
     end
     top:SetScript("OnDragStop",stopMoving)
-    if opts.background then ui.art(top,opts.background,0,0,W,88) end
-    ui.logo(top,14,15,55)
-    label(top,80,18,208,26,18,gold,"LEFT",opts.brand)
-    local subtitle = label(top,80,46,210,20,13,white)
-    local close = button(top,348,5,30,30,function() f:Hide() end)
-    symbol(close,"X",4,4,22,22,18,white)
-    local progressRail = fill(body,0,88,W,2,edge)
-    local progress = fill(body,0,88,W,2,mint,"ARTWORK")
+    ui.backdrop(top,"window",0,0,W,H)
+    ui.corners(top,W)
+    ui.logo(top,m.logoInset,math.floor((H-m.logo)/2)-1,m.logo)
+    label(top,m.titleInset,H/2-26,W-m.titleInset-96,26,"title",gold,"LEFT",opts.brand)
+    local subtitle = label(top,m.titleInset,H/2+2,W-m.titleInset-94,20,"subtitle",white)
+    local close = button(top,W-m.closeButton-6,5,m.closeButton,m.closeButton,function() f:Hide() end)
+    symbol(close,"X",4,4,m.closeButton-8,m.closeButton-8,"close",white)
+    local progressRail = fill(body,0,H,W,m.progress,edge)
+    local progress = fill(body,0,H,W,m.progress,mint,"ARTWORK")
 
     local card
     function f:IsDeparting()
@@ -197,6 +239,7 @@ function UI.new(opts,db)
     end
     slideDrawer = function(from,to,shifts)
         closing = to == 0
+        if closing then bar:PointChevron(false) end
         local t = 0
         local chrome = shifts and to-f.viewport:GetHeight()
         f:SetClipsChildren(true)
@@ -253,34 +296,38 @@ function UI.new(opts,db)
 
     local tabs = {}
     local titles = opts.tabs
-    local tabWidth = W/#titles
+    local tabWidth,tabHeight,tabTop = W/#titles,m.tabHeight,H+m.progress
     for i, name in ipairs(titles) do
-        local b = button(body, (i-1)*tabWidth,90,tabWidth,34, function() opts.select(i) end)
-        b.caption = label(b,0,0,tabWidth,34,13,white,"CENTER",L(name))
-        b.line = fill(b,15,32,tabWidth-30,2,gold)
+        local b = button(body, (i-1)*tabWidth,tabTop,tabWidth,tabHeight, function() opts.select(i) end)
+        b.caption = label(b,0,0,tabWidth,tabHeight,"tab",white,"CENTER",L(name))
+        b.line = fill(b,m.tabInset,tabHeight-m.progress,tabWidth-2*m.tabInset,m.progress,gold)
         tabs[i] = b
     end
-    local divider = fill(body,0,124,W,1,edge)
+    local divider = fill(body,0,tabTop+tabHeight,W,1,edge)
 
     local foot = CreateFrame("Frame", nil, body)
     foot:SetPoint("BOTTOMLEFT",0,0)
-    foot:SetSize(W,38)
+    foot:SetSize(W,m.footerHeight)
     fill(foot,0,0,W,1,edge)
     -- Preview the percentage on a stationary rail; resize only on release.
-    local zoom = place(CreateFrame("Frame",nil,foot),0,1,W,37)
-    local caption = label(zoom,16,0,86,36,13,white)
-    local percent = label(zoom,310,0,58,36,14,gold,"RIGHT")
-    local slider = place(CreateFrame("Frame",nil,zoom),102,2,202,32)
+    local zoom = place(CreateFrame("Frame",nil,foot),0,1,W,m.footerHeight-1)
+    local left = m.padding+m.zoomCaption
+    local rail = m.slider-m.knob
+    local caption = label(zoom,m.padding,0,m.zoomCaption,m.footerHeight-2,"caption",white)
+    local percent = label(zoom,left+m.slider+6,0,W-m.padding-left-m.slider-6,m.footerHeight-2,"percent",gold,"RIGHT")
+    local slider = place(CreateFrame("Frame",nil,zoom),left,2,m.slider,m.footerHeight-6)
     slider:EnableMouse(true)
-    fill(slider,5,15,192,3,edge)
-    local active = fill(slider,5,15,1,3,gold,"BORDER")
-    local knob = fill(slider,0,8,10,17,gold,"ARTWORK")
+    local center = math.floor((m.footerHeight-6-m.trackHeight)/2+.5)
+    local knobY = math.floor((m.footerHeight-6-m.knobHeight)/2+.5)
+    fill(slider,m.knob/2,center,rail,m.trackHeight,edge)
+    local active = fill(slider,m.knob/2,center,1,m.trackHeight,gold,"BORDER")
+    local knob = fill(slider,0,knobY,m.knob,m.knobHeight,gold,"ARTWORK")
     local preview
     local function showScale(n)
-        local x = (n-65)*192/60
+        local x = (n-65)*rail/60
         percent:SetText(n.."%")
         active:SetWidth(math.max(1,x))
-        knob:SetPoint("TOPLEFT",x,-8)
+        knob:SetPoint("TOPLEFT",x,-knobY)
     end
     local function resize()
         restore()
@@ -303,7 +350,7 @@ function UI.new(opts,db)
     local function slide()
         if not IsMouseButtonDown("LeftButton") then finishScale(true); return end
         local x = GetCursorPosition()/slider:GetEffectiveScale() - slider:GetLeft()
-        preview = UI.scalePercent(65 + (x-5)*60/192)
+        preview = UI.scalePercent(65 + (x-m.knob/2)*60/rail)
         showScale(preview)
     end
     slider:SetScript("OnMouseDown",function(_,key)
@@ -317,15 +364,36 @@ function UI.new(opts,db)
     f:SetScript("OnEvent",resize)
 
 
+    f.theme = theme
+    function f:SetTheme(id)
+        local known
+        for _,def in ipairs(UI.themes) do
+            if def.id == id then known = true; break end
+        end
+        if not known then return false end
+        db.theme = id
+        if theme.id ~= id then
+            UI.resolveTheme(id,opts,theme)
+            shadow:SetColorTexture(unpack(c.shadow))
+            border:SetColorTexture(unpack(edge))
+            canvas:SetColorTexture(unpack(night))
+            ui.restyle()
+            self:RefreshListTheme()
+            bar:RefreshTheme()
+        end
+        if self:IsShown() and not closing and not self:IsDeparting() then opts.redraw() end
+        return true
+    end
+
     f.body, f.foot, f.ui, f.options, f.bar = body, foot, ui, opts, bar
     function f:Layout(tab,compact,text)
         close.tip = opts.closeTip and L(opts.closeTip)
         subtitle:SetText(text or "")
-        local tabY = drawer and 0 or 90
+        local tabY = drawer and 0 or tabTop
         top:SetShown(not drawer)
         progressRail:SetShown(not drawer)
         divider:SetShown(not compact)
-        divider:SetPoint("TOPLEFT",0,-tabY-34)
+        divider:SetPoint("TOPLEFT",0,-tabY-tabHeight)
         foot:SetShown(not compact)
         for i, b in ipairs(tabs) do
             b:SetShown(not compact)
@@ -338,7 +406,7 @@ function UI.new(opts,db)
         caption:SetText(L("Scale"))
         showScale(preview or db.scalePercent)
 
-        return compact and 0 or tabY+36
+        return compact and 0 or tabY+tabHeight+2
     end
     function f:SetDrawer(enabled)
         restore()

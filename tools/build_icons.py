@@ -83,6 +83,29 @@ polygon(gear, .23)
 capsule(0, 0, 173, hole=True)
 save("G", "gear")
 
+# Substeps of one tooth and of a half turn. Rasterize each orientation at
+# the final pixel size instead of rotating an already rasterized bitmap.
+def rotate(points, angle):
+    return [(x*cos(angle)-y*sin(angle), x*sin(angle)+y*cos(angle)) for x,y in points]
+
+
+for i, code in enumerate("opqrstu", 1):
+    polygon(rotate(gear, -i*pi/32), .23)
+    capsule(0, 0, 173, hole=True)
+    save(code, "gear%d" % i)
+
+# Mirrored corner inlays: stepped masonry, bevel, leaf and a split quill.
+for i, shape in enumerate([
+    [(0,0),(0,405),(405,405),(405,345),(115,345),(115,290),(60,290),(60,0)],
+    [(0,105),(0,405),(300,405),(244,338),(77,338),(77,171)],
+    [(0,0),(0,405),(405,405),(195,350),(75,286)],
+    [(0,0),(0,405),(405,405),(100,345),(194,211),(60,305)],
+]):
+    for j,side in enumerate([1,-1]):
+        polygon([((x-405)*side,y) for x,y in shape], .025)
+        save(str(2+i*2+j), "corner%d%d" % (i,j))
+
+
 for code, name, x in (("0","off",-184), ("1","on",184)):
     capsule(0, 0, 271, 184)
     capsule(0, 0, 199, 184, hole=True)
@@ -99,10 +122,9 @@ for code, name in (("C","checked"), ("A","attention")):
         capsule(0, -157, 47)
     save(code, name)
 
-for code, name, angle in (("D","down",0), ("U","up",pi), ("V","right",pi/2)):
-    polygon([(x*cos(angle)-y*sin(angle), x*sin(angle)+y*cos(angle)) for x,y in
-             [(-368,120),(-278,210),(0,-66),(278,210),(368,120),(0,-246)]], .045)
-    save(code, name)
+for i, code in enumerate("DabcdefgVhijklmnU"):
+    polygon(rotate([(-368,120),(-278,210),(0,-66),(278,210),(368,120),(0,-246)], i*pi/16), .045)
+    save(code, "chevron%d" % i)
 for i in (-1,1):
     polygon([(-290,-210*i),(-210,-290*i),(290,210*i),(210,290*i)], .04)
 save("X", "close")
@@ -111,8 +133,8 @@ polygon([(188,325),(259,396),(397,258),(326,187)], .14)
 save("E", "edit")
 
 # Small row affordances: a circled i and a map bearing.
-capsule(0, 0, 410)
-capsule(0, 0, 340, hole=True)
+capsule(0, 0, 372)
+capsule(0, 0, 311, hole=True)
 capsule(0, 164, 52)
 polygon([(-49, 54), (49, 54), (49, -210), (-49, -210)], .12)
 save("I", "info")

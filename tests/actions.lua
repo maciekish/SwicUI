@@ -119,6 +119,19 @@ vendor.waypointTip="Install a map addon"
 draw()
 checkBounds()
 assert(r.waypoint:GetAlpha()>0 and r.waypoint:GetAlpha()<.6 and r.info:GetAlpha()==1)
+local function checkTint()
+    for _,button in ipairs({r.waypoint,r.action,r.info}) do
+        local red,green,blue,alpha = button.icon:GetTextColor()
+        local c = f.theme.colors.dim
+        assert(red==c[1] and green==c[2] and blue==c[3])
+        assert(alpha*button.icon:GetAlpha()*button:GetAlpha()==f.theme.disabledAlpha)
+    end
+end
+checkTint()
+hover(r.info,"Open hours")
+assert(r.info.icon:GetAlpha()==1)
+r.info:Fire("OnLeave")
+checkTint()
 icon("B",UI.colors.dim)
 hover(r.waypoint,"Install a map addon")
 r.waypoint:Click()

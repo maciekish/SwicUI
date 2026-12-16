@@ -1,21 +1,21 @@
 local _, UI = ...
-local c = UI.colors
 
 -- One overlay in the scrolling canvas. Never parent it to a pooled row:
 -- refreshing the list temporarily hides rows, which would steal keyboard focus.
 function UI.inlineEditor(f,content,rows)
     local u, opts = f.ui, f.options
+    local c,m = f.theme.colors,f.theme.metrics
     local editor = CreateFrame("Frame",nil,content)
-    editor:SetSize(84,34)
+    editor:SetSize(m.editWidth,m.buttonHeight)
     editor:SetFrameLevel(content:GetFrameLevel()+6)
     editor:SetRoundLayoutToNearestPixel(true)
     editor:Hide()
-    local box = u.input(editor,0,55,true)
+    local box = u.input(editor,0,m.editWidth-29,true)
     box:ClearAllPoints()
     box:SetPoint("TOPLEFT",0,-2)
     box:SetTextInsets(4,4,0,0)
     box:SetJustifyH("CENTER")
-    u.fill(editor,0,31,55,1,c.mint,"ARTWORK")
+    u.fill(editor,0,m.editHeight+1,m.editWidth-29,1,c.mint,"ARTWORK")
     local active,group,target,widget,warning
 
     local function clearWarning()
@@ -43,7 +43,7 @@ function UI.inlineEditor(f,content,rows)
                 widget = r
                 r.modify:Hide()
                 self:ClearAllPoints()
-                self:SetPoint("TOPLEFT",r,"TOPLEFT",254,-4)
+                self:SetPoint("TOPLEFT",r,"TOPLEFT",m.width-m.padding-m.editButton-m.editWidth,-(m.rowHeight-m.buttonHeight)/2)
                 return row
             end
         end
@@ -77,8 +77,8 @@ function UI.inlineEditor(f,content,rows)
             warning = true
             box:SetTextColor(unpack(c.amber))
             GameTooltip:SetOwner(box,"ANCHOR_RIGHT")
-            GameTooltip:SetText(row.targetLabel or row.label,unpack(c.gold))
-            GameTooltip:AddLine(opts.invalidAmount(max),unpack(c.amber))
+            GameTooltip:SetText(row.targetLabel or row.label,unpack(UI.tooltip.title))
+            GameTooltip:AddLine(opts.invalidAmount(max),unpack(UI.tooltip.warning))
             GameTooltip:Show()
             box:SetFocus()
             box:HighlightText()
@@ -88,9 +88,9 @@ function UI.inlineEditor(f,content,rows)
         opts.commitAmount(row,n)
     end
     editor.box,editor.Cancel = box,cancel
-    editor.save = u.button(editor,55,0,29,34,save)
-    u.fill(editor.save,0,2,29,30,c.field)
-    u.symbol(editor.save,"C",0,0,29,34,21,c.mint)
+    editor.save = u.button(editor,m.editWidth-29,0,29,m.buttonHeight,save)
+    u.fill(editor.save,0,2,29,m.editHeight,c.field)
+    u.symbol(editor.save,"C",0,0,29,m.buttonHeight,"confirm",c.mint)
     box:SetScript("OnEnterPressed",save)
     box:SetScript("OnEscapePressed",cancel)
     box:SetScript("OnTextChanged",clearWarning)

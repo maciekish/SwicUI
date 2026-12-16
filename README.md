@@ -102,6 +102,35 @@ end)
   dependency on the distribution platform as well as in the TOC. The TOC
   controls load order; it cannot download missing files.
 
+## Themes
+
+The 15 presets in [Themes.lua](SwicUI/Themes.lua) include Default, Citadel,
+Emberforge, Parchment, all nine Forever classes and both factions. Parchment
+is the light option. Each host can offer its own picker:
+
+```lua
+for _, preset in ipairs(SwicUI.themes) do
+    -- Use preset.name for display, preset.id as the value.
+    if preset.id == "citadel" then window:SetTheme(preset.id) end
+end
+```
+
+Call `SetTheme` from the selection handler, not the redraw callback. It saves
+`db.theme` and restyles existing controls in place. Provide `opts.redraw` to
+repaint host content when visible, and draw on open as usual. Use
+`window.theme.colors` for dynamic values and pass size roles such as
+`"name"` or `"detail"` to `window.ui.label`. Theme IDs are case sensitive;
+an unknown saved ID renders Default and an invalid selection returns false.
+To follow the character, select the second return value of `UnitClass("player")`.
+
+When designing a new preset, define its palette, title face, ornaments and
+artwork in Themes.lua. The shared metrics grid sets margins, padding and
+dimensions in design units so switching does not move a panel. The client
+rasterizes type and symbols at the effective screen scale. Default uses
+the host's art; other themes use two crops of a single landscape atlas.
+To rebuild the atlases from their vector source, follow the two commands
+in [build_landscapes.cjs](tools/build_landscapes.cjs).
+
 ## Development
 
 Run `lua5.1 tests/check.lua` (with `luac5.1` on PATH) and
@@ -109,3 +138,5 @@ Run `lua5.1 tests/check.lua` (with `luac5.1` on PATH) and
 The [Inter](https://github.com/rsms/inter) text font is distributed under
 [OFL 1.1](SwicUI/Media/Inter-OFL.txt). The original outline symbols are generated
 with `python3 tools/build_icons.py` using FontTools, not drawn every frame.
+The optional [Spectral](https://github.com/productiontype/Spectral) display
+face is distributed under [OFL 1.1](SwicUI/Media/Spectral-OFL.txt).

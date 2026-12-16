@@ -1,22 +1,24 @@
 local _, UI = ...
-local font, media = UI.media.."Inter.ttf", UI.media
-local c = UI.colors
-local gold, white, edge, field, night, dim = c.gold, c.white, c.edge, c.field, c.night, c.dim
-local W = UI.width
-
-function UI.widgets(opts)
+function UI.widgets(opts,theme)
+    theme = theme or UI.resolveTheme(nil,opts)
+    local c, m = theme.colors, theme.metrics
+    local white,field,edge = c.white,c.field,c.edge
+    local labels, plates, artLayers, ornaments = {}, {}, {}, {}
+    local tip = UI.tooltip
     local L = opts.translate
     -- Keep the design sizes, not the rounded result of the previous zoom.
     local fonts, rules, symbols = {}, {}, {}
-    local symbolFont = media .. "Symbols.ttf"
     local function sizeFont(region, size)
         fonts[region] = size
-        region:SetFont(symbols[region] and symbolFont or font, PixelUtil.GetNearestPixelSize(size, region:GetParent():GetEffectiveScale(), 1), "")
+        local face = symbols[region] and theme.fonts.symbol or theme.fonts[size] or theme.fonts.body
+        if size == "barTitle" then face = theme.fonts.title end
+        local units = theme.sizes[size] or size
+        region:SetFont(face, PixelUtil.GetNearestPixelSize(units, region:GetParent():GetEffectiveScale(), 1), "")
     end
 
     local function sizeRule(line)
         rules[line] = true
-        line:SetHeight(PixelUtil.GetNearestPixelSize(1, line:GetParent():GetEffectiveScale(), 1))
+        line:SetHeight(PixelUtil.GetNearestPixelSize(m.rule, line:GetParent():GetEffectiveScale(), 1))
     end
 
     local function place(obj, x, y, w, h)
@@ -29,6 +31,7 @@ function UI.widgets(opts)
     local function fill(parent, x, y, w, h, color, layer)
         local t = place(parent:CreateTexture(nil, layer or "BACKGROUND"), x,y,w,h)
         if h == 1 then sizeRule(t) end
+        plates[t] = color
         t:SetColorTexture(unpack(color))
         return t
     end
@@ -40,11 +43,26 @@ function UI.widgets(opts)
         return t
     end
 
+    local function paintArt(t,kind)
+        local path = kind=="drawer" and theme.drawerBackground or theme.background
+        t:SetTexture(path)
+        t:SetShown(path ~= nil)
+        if kind=="takeoff" then t:SetVertexColor(unpack(c.tint)) end
+        t:SetTexCoord(unpack(theme.coords[kind]))
+    end
+    local function backdrop(parent,kind,x,y,w,h)
+        local t = place(parent:CreateTexture(nil,"ARTWORK"),x,y,w,h)
+        artLayers[t] = kind
+        paintArt(t,kind)
+        return t
+    end
+
     local function label(parent, x,y,w,h, size, color, align, text)
         local l = place(parent:CreateFontString(nil, "OVERLAY", "GameFontNormal"), x,y,w,h)
         sizeFont(l, size)
         l:SetJustifyH(align or "LEFT")
         l:SetWordWrap(false)
+        labels[l] = color
         l:SetTextColor(unpack(color))
         l:SetText(text or "")
         return l
@@ -60,28 +78,38 @@ function UI.widgets(opts)
         l:SetJustifyH("CENTER")
         l:SetJustifyV("MIDDLE")
         l:SetWordWrap(false)
+        labels[l] = color
         l:SetTextColor(unpack(color))
         l:SetText(code)
         return l
     end
 
+    local function corners(parent,width)
+        for i=1,2 do
+            local size = theme.sizes.corner
+            local x = i==1 and 0 or width-size
+            local glyph = symbol(parent,theme.ornament:sub(i,i),x,0,size,size,"corner",c.trim)
+            ornaments[glyph] = i
+        end
+    end
+
     local function logo(parent,x,y,d)
         if opts.logo then return opts.logo(parent,x,y,d) end
-        symbol(parent,"R",x,y,d,d,d,gold,1)
-        symbol(parent,"N",x,y,d,d,d,{.85,.60,.32},2)
-        symbol(parent,"F",x,y,d,d,d,{1,.95,.76},3)
-        symbol(parent,"H",x,y,d,d,d,night,4)
+        symbol(parent,"R",x,y,d,d,d,c.gold,1)
+        symbol(parent,"N",x,y,d,d,d,c.needle,2)
+        symbol(parent,"F",x,y,d,d,d,c.facet,3)
+        symbol(parent,"H",x,y,d,d,d,c.night,4)
     end
 
     local function button(parent, x,y,w,h, click)
         local b = place(CreateFrame("Button", nil, parent), x,y,w,h)
-        fill(b,0,0,w,h,{.6,.76,1,.09},"HIGHLIGHT")
+        fill(b,0,0,w,h,c.hover,"HIGHLIGHT")
         b:SetScript("OnClick", click)
         b:SetScript("OnEnter", function(self)
             if not self.tip then return end
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:SetText(self.title or opts.title, unpack(gold))
-            GameTooltip:AddLine(self.tip, .9,.93,1,true)
+            GameTooltip:SetText(self.title or opts.title, unpack(tip.title))
+            GameTooltip:AddLine(self.tip, tip.text[1],tip.text[2],tip.text[3],true)
             GameTooltip:Show()
         end)
         b:SetScript("OnLeave", function(self)
@@ -91,15 +119,16 @@ function UI.widgets(opts)
     end
 
     local function input(parent, x, width, numeric)
-        local box = place(CreateFrame("EditBox", nil, parent), x,8,width,30)
-        sizeFont(box, 13)
+        local box = place(CreateFrame("EditBox", nil, parent), x,m.editInset,width,m.editHeight)
+        sizeFont(box, "input")
+        labels[box] = white
         box:SetTextColor(unpack(white))
         box:SetAutoFocus(false)
         box:SetNumeric(numeric)
         box:SetMaxLetters(numeric and 5 or 512)
-        box:SetTextInsets(8,8,0,0)
-        fill(box,0,0,width,30,field)
-        fill(box,0,29,width,1,edge,"BORDER")
+        box:SetTextInsets(m.editInset,m.editInset,0,0)
+        fill(box,0,0,width,m.editHeight,field)
+        fill(box,0,m.editHeight-1,width,1,edge,"BORDER")
         return box
     end
 
@@ -112,9 +141,9 @@ function UI.widgets(opts)
         local function click(_, key)
             if key == "RightButton" then open(opts.settings) else open() end
         end
-        local function tooltip(tip)
-            tip:SetText(opts.title, unpack(gold))
-            tip:AddLine(L(opts.minimapTip), unpack(white))
+        local function tooltip(tooltipFrame)
+            tooltipFrame:SetText(opts.title, unpack(tip.title))
+            tooltipFrame:AddLine(L(opts.minimapTip), unpack(tip.text))
         end
         local icons = LibStub and LibStub:GetLibrary("LibDBIcon-1.0", true)
         if icons then
@@ -129,11 +158,11 @@ function UI.widgets(opts)
         end
 
         local b = CreateFrame("Button",opts.id.."MinimapButton",Minimap)
-        b:SetSize(30,30)
+        b:SetSize(m.minimap,m.minimap)
         b:SetFrameLevel(Minimap:GetFrameLevel()+8)
         b:RegisterForClicks("LeftButtonUp","RightButtonUp")
         b:RegisterForDrag("LeftButton")
-        logo(b,0,0,30)
+        logo(b,0,0,m.minimap)
         b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
         local function position()
             if b:GetParent() ~= Minimap then return end
@@ -172,7 +201,14 @@ function UI.widgets(opts)
         for region,size in pairs(fonts) do sizeFont(region,size) end
         for line in pairs(rules) do sizeRule(line) end
     end
-    return {place=place, fill=fill, art=art, label=label, symbol=symbol, logo=logo,
+    local function restyle()
+        for label,color in pairs(labels) do label:SetTextColor(unpack(color)) end
+        for plate,color in pairs(plates) do plate:SetColorTexture(unpack(color)) end
+        for layer,kind in pairs(artLayers) do paintArt(layer,kind) end
+        for glyph,i in pairs(ornaments) do glyph:SetText(theme.ornament:sub(i,i)) end
+        resize()
+    end
+    return {theme=theme, restyle=restyle, backdrop=backdrop, corners=corners, place=place, fill=fill, art=art, label=label, symbol=symbol, logo=logo,
             button=button, input=input, minimap=minimapButton, resize=resize}
 end
 
@@ -180,15 +216,17 @@ end
 -- receive links by drag/drop, paste, or the client's secure insertion hook.
 function UI.editor(f,submit,cancel)
     local u, body, L = f.ui, f.body, f.options.translate
+    local c,m = f.theme.colors,f.theme.metrics
+    local gold,white,dim,night,W = c.gold,c.white,c.dim,c.night,m.width
     local place, input, label, button, fill = u.place, u.input, u.label, u.button, u.fill
-    local form = place(CreateFrame("Frame", nil, body),0,126,W,65)
-    local link, quantity = input(form,14,216,false), input(form,237,58,true)
-    local hint = label(form,16,40,354,20,11,dim)
-    local placeholder = label(link,8,0,200,30,12,dim)
-    local target = label(form,16,7,214,32,13,white)
-    local save = button(form,302,8,68,30,function() submit() end)
-    fill(save,0,0,68,30,gold)
-    local saveText = label(save,0,0,68,30,13,night,"CENTER",L("Add"))
+    local form = place(CreateFrame("Frame", nil, body),0,0,W,m.formHeight-1)
+    local link, quantity = input(form,m.formMargin,W-m.formMargin-154,false), input(form,W-147,58,true)
+    local hint = label(form,m.padding,40,W-2*m.formMargin-2,20,"hint",dim)
+    local placeholder = label(link,m.editInset,0,link:GetWidth()-2*m.editInset,m.editHeight,"placeholder",dim)
+    local target = label(form,m.padding,7,W-170,32,"input",white)
+    local save = button(form,W-68-m.formMargin,m.editInset,68,m.editHeight,function() submit() end)
+    fill(save,0,0,68,m.editHeight,gold)
+    local saveText = label(save,0,0,68,m.editHeight,"input",night,"CENTER",L("Add"))
     link:SetScript("OnTextChanged", function(self) placeholder:SetShown(self:GetText()=="") end)
     local function insert(value)
         link:SetText(value)

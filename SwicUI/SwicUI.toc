@@ -4,8 +4,9 @@
 ## Author: maciekish
 ## X-Curse-Project-ID: 1880586
 ## X-Website: https://github.com/maciekish/SwicUI
-## Version: 1.3.1
+## Version: 1.4.0
 
+Themes.lua
 Core.lua
 Widgets.lua
 Window.lua

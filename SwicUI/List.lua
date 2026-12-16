@@ -1,20 +1,22 @@
 local _, UI = ...
-local W,H,HEADER,SUBHEADER = UI.width,UI.rowHeight,UI.headerHeight,UI.subheaderHeight
-local c = UI.colors
 local actionIcons = {sell="S", stash="T", buy="B", repair="M", confirm="K"}
-local gold,mint,amber,white,dim,edge,field = c.gold,c.mint,c.amber,c.white,c.dim,c.edge,c.field
 
 -- One viewport and a pool of reusable controls per window. Redraws never
 -- allocate a second set of rows just because the search or language changed.
 function UI.attachList(f,db)
     local opts, body, u = f.options, f.body, f.ui
+    local m,c = f.theme.metrics,f.theme.colors
+    local W,H,HEADER,SUBHEADER = m.width,m.rowHeight,m.headerHeight,m.subheaderHeight
+    local gold,mint,amber,white,dim,edge,field = c.gold,c.mint,c.amber,c.white,c.dim,c.edge,c.field
+    local editX = W-m.padding-m.editButton-m.editWidth
+    local buttonY = (H-m.buttonHeight)/2
     local L, draw = opts.translate, opts.redraw
     local place,fill,button,label,input,symbol = u.place,u.fill,u.button,u.label,u.input,u.symbol
     local rows, offset, limit = {}, 0, 0
     local viewport = CreateFrame("ScrollFrame", nil, body)
     viewport:SetClipsChildren(true)
     local content = CreateFrame("Frame", nil, viewport)
-    content:SetSize(W-12,1)
+    content:SetSize(W-m.gutter,1)
     viewport:SetScrollChild(content)
 
     -- The whole strip is a hit target, not just the narrow painted thumb.
@@ -24,11 +26,15 @@ function UI.attachList(f,db)
     local rail = track:CreateTexture(nil,"BACKGROUND")
     rail:SetPoint("TOP",0,0)
     rail:SetPoint("BOTTOM",0,0)
-    rail:SetWidth(3)
+    rail:SetWidth(m.rail)
     rail:SetColorTexture(unpack(edge))
     local thumb = track:CreateTexture(nil,"ARTWORK")
-    thumb:SetSize(6,32)
+    thumb:SetSize(m.thumb,m.minThumb)
     thumb:SetColorTexture(unpack(gold))
+    function f:RefreshListTheme()
+        rail:SetColorTexture(unpack(edge))
+        thumb:SetColorTexture(unpack(gold))
+    end
     local travel, grab = 0, 0
 
     local function scrollTo(value,layout)
@@ -81,25 +87,25 @@ function UI.attachList(f,db)
 
     f.viewport = viewport
     function f:ResetScroll() offset = 0 end
-    local empty = label(content,15,8,W-30,42,14,mint,"CENTER")
-    local searchBar = place(CreateFrame("Frame",nil,body),0,0,W,44)
-    local search = input(searchBar,14,356,false)
+    local empty = label(content,m.padding-1,8,W-2*(m.padding-1),H,"empty",mint,"CENTER")
+    local searchBar = place(CreateFrame("Frame",nil,body),0,0,W,m.searchHeight)
+    local search = input(searchBar,m.formMargin,W-2*m.formMargin,false)
     search:SetMaxLetters(80)
     search:SetTextInsets(9,34,0,0)
-    local prompt = label(search,9,0,302,30,13,dim)
+    local prompt = label(search,9,0,W-82,m.editHeight,"input",dim)
     local query, searchFolds = "", {}
     local function resetSearch()
         search:ClearFocus()
         query, searchFolds = "", {}
         search:SetText("")
     end
-    local erase = button(searchBar,338,8,32,30,function()
+    local erase = button(searchBar,W-m.formMargin-32,m.editInset,32,m.editHeight,function()
         resetSearch()
         offset = 0
         draw()
         search:SetFocus()
     end)
-    symbol(erase,"X",6,5,20,20,17,dim)
+    symbol(erase,"X",6,5,20,20,"clear",dim)
     search:SetScript("OnTextChanged",function(self)
         local text = self:GetText():match("^%s*(.-)%s*$")
         if query == text then return end
@@ -121,14 +127,13 @@ function UI.attachList(f,db)
         prompt:SetText(L("Search settings…"))
         prompt:SetShown(search:GetText() == "")
         erase:SetShown(query ~= "")
-        return visible and y+44 or y, query
+        return visible and y+m.searchHeight or y, query
     end
     if opts.commitAmount then
         assert(opts.invalidAmount,"SwicUI: provide an invalidAmount message")
         f.inline = UI.inlineEditor(f,content,rows)
         search:SetScript("OnEditFocusGained",f.inline.Cancel)
     end
-    local actionTint = {dim[1],dim[2],dim[3],.76}
     local function activate(self)
         local r = self:GetParent()
         local callback = opts[self.handler]
@@ -138,21 +143,23 @@ function UI.attachList(f,db)
         callback(r.data)
     end
     local function makeRow()
-        local r = button(content,0,0,W-12,H,function(self)
+        local r = button(content,0,0,W-m.gutter,H,function(self)
             if opts.click then opts.click(self.data,self.groupKey) end
         end)
-        r.separator = fill(r,16,H-1,W-32,1,{.13,.18,.26})
-        r.icon = symbol(r,"C",12,9,24,24,22,white)
-        r.name = label(r,46,3,218,20,14,white)
-        r.detail = label(r,46,22,220,15,11,dim)
-        r.value = label(r,253,0,114,H,12,white,"RIGHT")
-        r.info = button(r,0,6,22,30)
-        r.waypoint = button(r,0,6,22,30,activate)
-        r.action = button(r,0,6,22,30,activate)
+        r.separator = fill(r,m.padding,H-1,W-2*m.padding,1,c.rule)
+        r.icon = symbol(r,"C",m.rowIcon,9,m.rowIconSize,m.rowIconSize,"status",white)
+        r.name = label(r,m.rowText,3,218,20,"name",white)
+        r.detail = label(r,m.rowText,22,220,15,"detail",dim)
+        r.value = label(r,W-m.padding-m.valueWidth-1,0,m.valueWidth,H,"value",white,"RIGHT")
+        r.info = button(r,0,6,m.actionWidth,m.editHeight)
+        r.waypoint = button(r,0,6,m.actionWidth,m.editHeight,activate)
+        r.action = button(r,0,6,m.actionWidth,m.editHeight,activate)
         r.waypoint.handler, r.action.handler = "waypoint", "action"
-        symbol(r.info,"I",2,6,18,18,17,actionTint)
-        r.waypoint.icon = symbol(r.waypoint,"W",2,6,18,18,17,actionTint)
-        r.action.icon = symbol(r.action,"",2,6,18,18,17,dim)
+        r.info.icon = symbol(r.info,"I",2,6,18,18,"action",dim)
+        r.info:HookScript("OnEnter",function(self) self.icon:SetAlpha(1) end)
+        r.info:HookScript("OnLeave",function(self) self.icon:SetAlpha(f.theme.disabledAlpha) end)
+        r.waypoint.icon = symbol(r.waypoint,"W",2,6,18,18,"action",dim)
+        r.action.icon = symbol(r.action,"",2,6,18,18,"action",dim)
         r:SetScript("OnHide",function(self)
             if not self.info.tip and not self.waypoint.tip and not self.action.tip then return end
             local owner = GameTooltip:GetOwner()
@@ -160,15 +167,15 @@ function UI.attachList(f,db)
                 GameTooltip:Hide()
             end
         end)
-        r.modify = button(r,254,4,84,34,function()
+        r.modify = button(r,editX,buttonY,m.editWidth,m.buttonHeight,function()
             if f.inline then f.inline:Begin(r.data,r.groupKey)
             else opts.edit(r.data,r.groupKey) end
         end)
-        fill(r.modify,0,2,84,30,field)
-        r.amount = label(r.modify,2,0,54,34,13,gold,"CENTER")
-        symbol(r.modify,"E",58,7,19,19,18,gold)
-        r.remove = button(r,338,4,30,34,function() opts.remove(r.data) end)
-        r.deleteIcon = symbol(r.remove,"X",4,6,22,22,18,dim)
+        fill(r.modify,0,2,m.editWidth,m.editHeight,field)
+        r.amount = label(r.modify,2,0,m.editWidth-30,m.buttonHeight,"amount",gold,"CENTER")
+        symbol(r.modify,"E",m.editWidth-26,7,19,19,"edit",gold)
+        r.remove = button(r,editX+m.editWidth,buttonY,m.editButton,m.buttonHeight,function() opts.remove(r.data) end)
+        r.deleteIcon = symbol(r.remove,"X",4,6,22,22,"edit",dim)
         return r
     end
 
@@ -177,7 +184,7 @@ function UI.attachList(f,db)
         if tip == "" or (b.handler and not disabled and not opts[b.handler]) then tip = nil end
         b.title, b.tip = title, tip or nil
         b.disabled = b.tip and disabled
-        b:SetAlpha(b.disabled and .45 or 1)
+        b:SetAlpha(b.disabled and f.theme.disabledAlpha or 1)
         b:SetShown(b.tip ~= nil)
     end
 
@@ -192,24 +199,25 @@ function UI.attachList(f,db)
     local function actions(r,view,enabled)
         local icon = enabled and actionIcons[view.actionIcon]
         configure(r.info,r.title,enabled and view.infoTip)
+        r.info.icon:SetAlpha(f.theme.disabledAlpha)
         configure(r.waypoint,r.title,enabled and view.waypointTip,view.waypointDisabled)
         configure(r.action,r.title,icon and view.actionTip,view.actionDisabled)
         r.action.icon:SetText(r.action.tip and icon or "")
         r.action.icon:SetTextColor(unpack(icon == "K" and mint or dim))
 
         local active = r.info.tip or r.waypoint.tip or r.action.tip
-        local width = 114
+        local width = m.valueWidth
         if active then
             width = math.min(width,math.max(46,math.ceil(r.value:GetUnboundedStringWidth())+4))
         end
-        local x = 367-width
+        local x = W-m.padding-1-width
         r.value:SetPoint("TOPLEFT",x,0)
         r.value:SetWidth(width)
         if not active then return end
         x = position(r.info,x-3)
         x = position(r.action,x)
         x = position(r.waypoint,x)
-        return x-46-4
+        return x-m.rowText-4
     end
 
     local function paint(r, row, y, nested)
@@ -231,20 +239,33 @@ function UI.attachList(f,db)
         r.bottom = y+H
         r.icon:SetText(icon)
         r.icon:SetTextColor(unpack(color))
-        local indent = nested and 12 or 0
+        local indent = nested and m.indent or 0
         r.icon:ClearAllPoints()
-        r.icon:SetPoint("TOPLEFT",9+indent,-6)
+        r.icon:SetPoint("TOPLEFT",m.rowIcon-3+indent,-6)
         r.detail:ClearAllPoints()
-        r.detail:SetPoint("TOPLEFT",46+indent,-22)
+        r.detail:SetPoint("TOPLEFT",m.rowText+indent,-22)
         r.name:ClearAllPoints()
-        r.name:SetPoint("TOPLEFT",46+indent,sub == "" and -11 or -3)
+        r.name:SetPoint("TOPLEFT",m.rowText+indent,sub == "" and -11 or -3)
         r.name:SetText(view.name or row.label)
         r.name:SetTextColor(unpack(view.muted and dim or white))
         r.detail:SetText(sub)
         local room = actions(r,view,row.on ~= false and not edit and not remove)
         r.name:SetWidth((room or (view.wide and 244 or 204))-indent)
         r.detail:SetWidth(math.min(room or math.huge,view.detailWidth or room or 204)-indent)
-        r.value:SetShown(not edit)
+        if view.swatch and not r.chips then
+            r.chips = {}
+            for i=1,3 do
+                r.chips[i] = fill(r,W-m.padding-(4-i)*17,(H-10)/2,14,10,edge)
+            end
+        end
+        if r.chips then
+            local swatch = view.swatch
+            for i,role in ipairs({"edge","gold","mint"}) do
+                if swatch then r.chips[i]:SetColorTexture(unpack(swatch[role])) end
+                r.chips[i]:SetShown(swatch ~= nil)
+            end
+        end
+        r.value:SetShown(not edit and not view.swatch)
         r.editable = edit
         r.modify:SetShown(edit)
         r.remove:SetShown(not not remove)
@@ -254,20 +275,20 @@ function UI.attachList(f,db)
     local motion
     local function makeHeader(nested)
         local height = nested and SUBHEADER or HEADER
-        local b = place(CreateFrame("Button", nil, content),0,0,W-12,height)
+        local b = place(CreateFrame("Button", nil, content),0,0,W-m.gutter,height)
         b:SetScript("OnClick",function(self)
             local key = self.section
             folds[key] = not folds[key]
             if opts.cancel then opts.cancel() end
             motion:toggle(self,folds[key],offset)
         end)
-        local inset = nested and 32 or 16
+        local inset = nested and 2*m.padding or m.padding
         local tint = nested and dim or gold
         local width = W - inset - 18
         fill(b,inset,height-1,width,1,edge)
         fill(b,inset,height-1,width,1,tint,"HIGHLIGHT")
-        b.mark = symbol(b,"V",inset-2,0,14,height,13,tint)
-        b.titleText = label(b,inset+17,0,width-17,height,12,tint)
+        b.mark = symbol(b,"V",inset-2,0,14,height,"groupMark",tint)
+        b.titleText = label(b,inset+17,0,width-17,height,"group",tint)
         return b
     end
 
@@ -338,25 +359,25 @@ function UI.attachList(f,db)
             y = 62
         end
         -- Keep the controls outside the moving region. Only the list scrolls.
-        local bottom = compact and 0 or 38
+        local bottom = compact and 0 or m.footerHeight
         local room = db.enabled.drawer ~= false and f.bar.room or UIParent:GetHeight()/f:GetScale()-20
         local available = room-start-bottom-12
         viewport:ClearAllPoints()
         viewport:SetPoint("TOPLEFT",0,-start)
         viewport:SetRoundLayoutToNearestPixel(true)
         track:ClearAllPoints()
-        track:SetPoint("TOPLEFT",W-15,-start-4)
+        track:SetPoint("TOPLEFT",W-m.track,-start-m.scrollInset)
         track:SetRoundLayoutToNearestPixel(true)
         motion.layout = function(total,scroll)
-            local height = math.min(total, math.max(48,math.min(400,available)))
+            local height = math.min(total, math.max(48,math.min(m.viewport,available)))
             f:SetSize(W,start+height+bottom)
-            viewport:SetSize(W-12,height)
+            viewport:SetSize(W-m.gutter,height)
             content:SetHeight(total)
             limit = math.max(0,total-height)
-            track:SetSize(15,height-8)
+            track:SetSize(m.track,height-2*m.scrollInset)
             track:SetShown(limit > 0)
-            thumb:SetHeight(math.max(24,(height-8)*height/total))
-            travel = height-8-thumb:GetHeight()
+            thumb:SetHeight(math.max(m.minThumb,(height-2*m.scrollInset)*height/total))
+            travel = height-2*m.scrollInset-thumb:GetHeight()
             scrollTo(scroll or offset,true)
         end
         motion.layout(y)
