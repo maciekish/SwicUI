@@ -220,6 +220,43 @@ function UI.attachList(f,db)
         return x-m.rowText-4
     end
 
+    -- Allocate the game texture and completion badge only on rows that
+    -- need them. Leave both the button hit area and tab switches untouched.
+    local function picture(r,view,indent)
+        local icon, side = view.texture,m.rowIconSize
+        local x,y = m.rowIcon+indent,(H-side)/2
+        if icon and not r.picture then
+            local border,crop = m.pictureBorder,m.imageCrop
+            r.pictureBorder = fill(r,x,y,side,side,edge,"BORDER")
+            r.picture = place(r:CreateTexture(nil,"ARTWORK"),x+border,y+border,side-2*border,side-2*border)
+            r.picture:SetTexCoord(crop,1-crop,crop,1-crop)
+            local function badge(glyph,size,color,layer)
+                local box=f.theme.sizes[size]
+                local mark=symbol(r,glyph,0,0,box,box,size,color,layer)
+                mark:ClearAllPoints()
+                mark:SetPoint("CENTER",r.picture,"CENTER",m.badgeOffset,-m.badgeOffset)
+                return mark
+            end
+            r.rim = badge("\238\128\152","badgeRim",c.rim,1)
+            r.disk = badge("\238\128\152","badgeDisk",c.badge,2)
+            r.tick = badge("\238\128\153","badgeCheck",c.tick,3)
+        end
+        if r.picture then
+            if icon then
+                r.pictureBorder:SetPoint("TOPLEFT",x,-y)
+                r.picture:SetPoint("TOPLEFT",x+m.pictureBorder,-y-m.pictureBorder)
+                if r.picture:SetTexture(icon)==false then icon=nil end
+            end
+            r.pictureBorder:SetShown(not not icon)
+            r.picture:SetShown(not not icon)
+            local done = icon and view.complete or false
+            r.rim:SetShown(done)
+            r.disk:SetShown(done)
+            r.tick:SetShown(done)
+        end
+        r.icon:SetShown(not icon)
+    end
+
     local function paint(r, row, y, nested)
         r.data, r.title, r.tip = row, row.label, row.tip
         r:ClearAllPoints()
@@ -240,6 +277,7 @@ function UI.attachList(f,db)
         r.icon:SetText(icon)
         r.icon:SetTextColor(unpack(color))
         local indent = nested and m.indent or 0
+        picture(r,view,indent)
         r.icon:ClearAllPoints()
         r.icon:SetPoint("TOPLEFT",m.rowIcon-3+indent,-6)
         r.detail:ClearAllPoints()
@@ -362,6 +400,18 @@ function UI.attachList(f,db)
         local bottom = compact and 0 or m.footerHeight
         local room = db.enabled.drawer ~= false and f.bar.room or UIParent:GetHeight()/f:GetScale()-20
         local available = room-start-bottom-12
+        local page = math.max(48,math.min(m.viewport,available))
+        -- Prefer a complete last row over a cut-off badge or a stranded
+        -- header. Never take space that isn't available on screen.
+        if view.wholeRows and y>page then
+            local best = page
+            for i=1,used do
+                local edgeY = rows[i].bottom
+                if edgeY>available or edgeY>page+H/2 then break end
+                if edgeY>=48 and edgeY>=page-H-HEADER then best=edgeY end
+            end
+            page=best
+        end
         viewport:ClearAllPoints()
         viewport:SetPoint("TOPLEFT",0,-start)
         viewport:SetRoundLayoutToNearestPixel(true)
@@ -369,7 +419,7 @@ function UI.attachList(f,db)
         track:SetPoint("TOPLEFT",W-m.track,-start-m.scrollInset)
         track:SetRoundLayoutToNearestPixel(true)
         motion.layout = function(total,scroll)
-            local height = math.min(total, math.max(48,math.min(m.viewport,available)))
+            local height = math.min(total,page)
             f:SetPageHeight(start+height+bottom)
             viewport:SetSize(W-m.gutter,height)
             content:SetHeight(total)

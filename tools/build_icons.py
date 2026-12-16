@@ -170,6 +170,14 @@ polygon([(-417, -13), (-327, 77), (-114, -132), (343, 326),
          (431, 236), (-114, -318)], .07)
 save("K", "confirm")
 
+# Layer with two theme colors at the same size. A wide, inset tick leaves
+# a clear rim around both tips even on a 12 px completion badge.
+capsule(0, 0, 468)
+save("\ue018", "badgeDisk")
+polygon([(-302, 2), (-196, 108), (-78, -10), (182, 250),
+         (288, 144), (-78, -222)], .065)
+save("\ue019", "badgeCheck")
+
 fb = FontBuilder(1000, isTTF=True)
 fb.setupGlyphOrder(list(glyphs))
 fb.setupCharacterMap(cmap)

@@ -10,7 +10,7 @@ local metrics = {
     headerHeight=24, subheaderHeight=22, rowHeight=42, rule=1, viewport=400,
     track=15, gutter=12, rail=3, thumb=6, minThumb=24, scrollInset=4, pageInset=6,
     tabHeight=34, tabInset=15, searchHeight=44, editHeight=30, editInset=8,
-    formHeight=66, rowText=46, rowIcon=12, rowIconSize=24, actionWidth=22,
+    formHeight=66, rowText=46, rowIcon=12, rowIconSize=24, pictureBorder=1, imageCrop=.055, badgeOffset=8, actionWidth=22,
     editWidth=84, editButton=30, valueWidth=114, buttonHeight=34,
     logo=55, drawerLogo=31, drawerButton=40, closeButton=30, minimap=30,
     barInset=10, logoInset=14, titleInset=80, barTitleInset=50,
@@ -19,7 +19,7 @@ local metrics = {
 }
 local sizes = {
     title=18, barTitle=14, subtitle=13, count=15, gear=21, chevron=18, close=18,
-    group=12, groupMark=13, name=14, detail=11, value=12, status=22, action=17,
+    group=12, groupMark=13, name=14, detail=11, value=12, status=22, badgeRim=17, badgeDisk=15, badgeCheck=15, action=17,
     tab=13, input=13, caption=13, percent=14, hint=11, placeholder=12, edit=18,
     confirm=21, empty=14, amount=13, clear=17, corner=16, footer=12, takeoff=18,
 }
@@ -45,6 +45,9 @@ UI.themes = presets
 -- Ornament codes are mirrored vector corners in Symbols.ttf. The host can
 -- provide its own two landscapes for Default, including an uncluttered bar.
 local function add(id,name,colors,ornament,serif,sky)
+    colors.tick = rgb("70FF9C")
+    colors.badge = rgb("072818")
+    colors.rim = mix(colors.night,colors.tick,.52)
     local fonts = {body=body, symbol=symbols, title=serif and display or body}
     local def = {id=id, name=name, colors=colors, fonts=fonts, metrics=metrics,
         sizes=sizes, disabledAlpha=sky and .58 or .45, coords=sky and atlas or single, ornament=ornament, background=sky, drawerBackground=sky}

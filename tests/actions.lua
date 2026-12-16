@@ -15,7 +15,7 @@ f = UI.new({
     id="Actions",tabs={"Items","Settings"},redraw=draw,open=draw,select=draw,
     click=function(row) clicked=row end,waypoint=mark,action=act,
     describe=function(row)
-        return {value=row.value,infoTip=row.infoTip,waypointTip=row.waypointTip,
+        return {value=row.value,texture=row.texture,complete=row.complete,infoTip=row.infoTip,waypointTip=row.waypointTip,
             waypointDisabled=row.waypointDisabled,
             actionIcon=row.actionIcon,actionTip=row.actionTip,actionDisabled=row.actionDisabled,
             detail="Long description",detailWidth=260,wide=true,amount=row.goal}
@@ -27,6 +27,22 @@ f:Show()
 local r = wow.find(function(o) return o.data==vendor end)
 local other = wow.find(function(o) return o.data==plain end)
 assert(not other.info:IsShown() and not other.waypoint:IsShown() and not other.action:IsShown())
+vendor.texture = 134123
+draw()
+assert(r.picture and r.picture:IsShown() and r.picture:GetTexture()==134123)
+assert(not r.icon:IsShown() and not r.tick:IsShown())
+vendor.complete=true
+draw()
+assert(r.tick:IsShown() and r.disk:IsShown() and r.picture:IsShown() and r.rim:IsShown())
+assert(r.tick:GetRight()<r.name:GetLeft() and r.tick:GetBottom()>r:GetBottom())
+local created=#wow.frames
+vendor.texture="Interface\\Icons\\INV_Box_01"
+vendor.complete=false
+draw()
+assert(not r.tick:IsShown() and not r.disk:IsShown() and not r.rim:IsShown() and #wow.frames==created)
+vendor.texture=nil
+draw()
+assert(not r.picture:IsShown() and r.icon:IsShown() and not r.pictureBorder:IsShown())
 local function checkBounds()
     assert(r.info:IsVisible() and r.waypoint:IsVisible())
     assert(r.name:GetRight() < r.waypoint:GetLeft() and r.detail:GetRight() < r.waypoint:GetLeft())
@@ -212,4 +228,10 @@ copy.waypoint:Click()
 assert(not marked and not clicked)
 f.viewport:Fire("OnUpdate",.20)
 assert(not copy.info:IsVisible() and not copy.waypoint:IsVisible() and not copy.action:IsVisible())
+local many={}
+for i=1,15 do many[i]={key="task"..i,texture=123,complete=true,label="Done"} end
+f:Render({{key="tasks",name="Tasks",rows=many}},{start=0,compact=true,wholeRows=true})
+assert((f.viewport:GetHeight()-UI.headerHeight)%UI.rowHeight==0,"a task badge would be cut in half")
+for i=1,16 do f:Fire("OnMouseWheel",-1) end
+assert(f.viewport:GetVerticalScroll()==f.viewport.child:GetHeight()-f.viewport:GetHeight())
 print("PASS: row action layout, tooltip ownership, click isolation, reuse and folds")

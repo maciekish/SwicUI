@@ -84,6 +84,10 @@ end)
   `describe(row)` can provide detail, value, color, amount or removable state.
   Optional callbacks include `edit(row,groupKey)`, `remove(row)`, `cancel()`
   and `hidden()`. Validation and persistence belong to the host.
+- **Row art.** Return `texture` (a game texture path or FileDataID) and
+  `complete=true` from `describe(row)` to overlay a green tick. Omit the
+  texture for the normal symbol. Pass `wholeRows=true` to Render to avoid
+  a half-visible badge at the initial scroll position. No item art is bundled in SwicUI.
 - **Row controls.** On read-only values, `describe(row)` can return an
   `infoTip` for a circled i, a `waypointTip` for a navigation arrow and an
   `actionTip` with an `actionIcon` of `"sell"`, `"stash"`, `"buy"`, `"repair"`
