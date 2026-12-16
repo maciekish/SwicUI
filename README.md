@@ -81,7 +81,9 @@ end)
 - **Row actions.** For a read-only value, return an `infoTip` string from
   `describe(row)` to show a circled i. Add a `waypointTip` string and a
   `waypoint(row)` callback in the window options for a separate arrow to its
-  left. Only the arrow calls the callback. Neither control triggers the row
+  left. Set `waypointDisabled=true` with a `waypointTip` to show a dim arrow
+  that explains why navigation is unavailable, even without a callback.
+  Only an active arrow calls the callback. Neither icon triggers the row
   click. Omit either tip to hide its icon. Disabled (`on=false`), editable
   and removable rows hide both icons.
 - **Inline numbers.** Give each row a stable `key`, a numeric `goal`, an

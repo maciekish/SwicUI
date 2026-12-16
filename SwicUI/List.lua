@@ -139,7 +139,7 @@ function UI.attachList(f,db)
         r.value = label(r,253,0,114,H,12,white,"RIGHT")
         r.info = button(r,0,6,24,30)
         r.waypoint = button(r,0,6,24,30,function(self)
-            if r.data and self.tip and self:IsVisible() then opts.waypoint(r.data) end
+            if r.data and self.tip and not self.disabled and self:IsVisible() then opts.waypoint(r.data) end
         end)
         symbol(r.info,"I",3,6,18,18,17,actionTint)
         symbol(r.waypoint,"W",3,6,18,18,17,actionTint)
@@ -164,7 +164,8 @@ function UI.attachList(f,db)
     -- Place actions from right to left so a missing arrow never shifts the i.
     local function actions(r,view,enabled)
         local info = enabled and view.infoTip ~= "" and view.infoTip or nil
-        local waypoint = enabled and opts.waypoint and view.waypointTip ~= "" and view.waypointTip or nil
+        local waypoint = enabled and (opts.waypoint or view.waypointDisabled)
+            and view.waypointTip ~= "" and view.waypointTip or nil
         local width = 114
         if info or waypoint then
             width = math.min(width,math.max(60,math.ceil(r.value:GetUnboundedStringWidth())+4))
@@ -174,6 +175,9 @@ function UI.attachList(f,db)
         r.value:SetWidth(width)
         r.info.title, r.info.tip = r.title, info
         r.waypoint.title, r.waypoint.tip = r.title, waypoint
+        -- Keep the mouse target active for the explanation, not for navigation.
+        r.waypoint.disabled = waypoint and view.waypointDisabled
+        r.waypoint:SetAlpha(r.waypoint.disabled and .45 or 1)
         r.info:SetShown(info ~= nil)
         r.waypoint:SetShown(waypoint ~= nil)
         if not info and not waypoint then return end

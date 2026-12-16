@@ -15,6 +15,7 @@ f = UI.new({
     click=function(row) clicked=row end,waypoint=mark,
     describe=function(row)
         return {value=row.value,infoTip=row.infoTip,waypointTip=row.waypointTip,
+            waypointDisabled=row.waypointDisabled,
             detail="Long description",detailWidth=260,wide=true,amount=row.goal}
     end,
     edit=function() end,
@@ -49,10 +50,29 @@ r.waypoint:Click()
 assert(marked==vendor and not clicked)
 marked=nil
 
+-- A disabled arrow is still a tooltip target and swallows the click.
+vendor.waypointDisabled=true
+vendor.waypointTip="Install a map addon"
+draw()
+checkBounds()
+assert(r.waypoint:GetAlpha()>0 and r.waypoint:GetAlpha()<.6 and r.info:GetAlpha()==1)
+hover(r.waypoint,"Install a map addon")
+r.waypoint:Click()
+assert(not marked and not clicked)
+r.waypoint:Fire("OnLeave")
+assert(not GameTooltip:IsShown())
+hover(r.info,"Open hours")
+f.options.waypoint=nil
+draw()
+hover(r.waypoint,"Install a map addon")
+r.waypoint:Click()
+assert(not marked and not clicked)
+f.options.waypoint=mark
+
 -- Reuse the same row while hovered. Neither the tooltip nor click target can leak.
 rows[1],rows[2]=plain,vendor
 draw()
-assert(not GameTooltip:IsShown() and r.data==plain)
+assert(not GameTooltip:IsShown() and r.data==plain and r.waypoint:GetAlpha()==1)
 assert(not r.info:IsShown() and not r.waypoint:IsShown() and not r.info.tip and not r.waypoint.tip)
 r.waypoint:Click()
 assert(not marked and not clicked)
@@ -63,6 +83,7 @@ local second = {key="new",label="Another",value="98765 / 99999",infoTip="More",w
 rows[1]=second
 draw()
 checkBounds()
+assert(r.waypoint:GetAlpha()==1)
 hover(r.info,"More")
 r.waypoint:Click()
 assert(marked==second and not clicked)
