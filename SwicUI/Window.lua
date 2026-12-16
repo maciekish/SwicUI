@@ -137,8 +137,10 @@ function UI.new(opts,db)
         tex:SetPoint("TOPLEFT", -offset, offset)
         tex:SetPoint("BOTTOMRIGHT", offset, -offset)
         tex:SetColorTexture(unpack(color))
+        return tex
     end
-    background(3, {0,0,0,.48}, "BACKGROUND")
+    local shadow = background(3, {0,0,0,.48}, "BACKGROUND")
+    shadow:SetShown(not drawer)
     background(1, edge, "BORDER")
     background(0, night, "ARTWORK")
     local body = CreateFrame("Frame", nil, f)
@@ -330,6 +332,7 @@ function UI.new(opts,db)
     function f:SetDrawer(enabled)
         restore()
         drawer = enabled
+        shadow:SetShown(not drawer)
         db.enabled.drawer = enabled
         position()
         bar:SetShown(enabled)

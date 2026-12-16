@@ -57,6 +57,22 @@ assert(not pcall(example,"North",true) and NorthPanel==f)
 g:SetDrawer(true)
 assert(f.bar:GetBottom()>g.bar:GetTop())
 g:SetDrawer(false)
+local function horizontalBounds(parent)
+    local left,right = parent:GetLeft(),parent:GetRight()
+    for _,part in ipairs(wow.frames) do
+        if part:GetParent()==parent and part.kind=="Texture" and part:IsVisible() then
+            left = math.min(left,part:GetLeft())
+            right = math.max(right,part:GetRight())
+        end
+    end
+    return left,right
+end
+local function checkEdges()
+    local x1,x2 = horizontalBounds(f)
+    local y1,y2 = horizontalBounds(f.bar)
+    assert(math.abs(x1-y1)<.001 and math.abs(x2-y2)<.001,"drawer extends past header")
+end
+checkEdges()
 local row = wow.find(function(o) return o.data==a.rows[1] end)
 row:Fire("OnEnter")
 assert(GameTooltip.owner==row and GameTooltip.line=="Details" and GameTooltip:IsShown())
@@ -139,6 +155,7 @@ for _,uiScale in ipairs({.64,1,1.25}) do
     dock(f.bar,f.bar,w+6*px,900-h-6*px)
     assert(a.db.drawerAnchor=="CENTER" and a.db.drawerX~=0 and a.db.drawerY~=0)
     dock(f.bar,f.bar,800-12*px,h)
+    checkEdges()
     assert(a.db.drawerAnchor=="BOTTOM" and a.db.drawerX==0 and f:GetPoint()=="BOTTOM")
     dock(f.bar,f.bar,800-13*px,450+12*px)
     assert(a.db.drawerAnchor=="CENTER" and a.db.drawerX~=0 and a.db.drawerY==0)
@@ -161,7 +178,8 @@ tab:Click()
 assert(a.tab==2)
 f:SetDrawer(false);a.redraw()
 assert(not f.bar:IsShown())
-f:SetDrawer(true);a.open()
+assert(horizontalBounds(f)<f:GetLeft()-1)
+f:SetDrawer(true);a.open();checkEdges()
 local previous = f:GetHeight()
 for i=1,22 do table.remove(a.rows,1) end
 a.redraw(true);step(f,.05)
