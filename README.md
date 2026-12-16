@@ -64,7 +64,7 @@ end)
 - **Window.** Give every host a unique `id` and its own saved table. The table stores
   scale, positions and `enabled.drawer`. Tab 2 is Settings by default. Pass a
   `translate(key)` function for localized captions, and optional `brand`,
-  `background` (384:88; the drawer crops its middle), or `logo(parent,x,y,size)`.
+  `background` (384:88; the drawer crops its middle), an optional `drawerBackground` override, or `logo(parent,x,y,size)`.
 - **Drawer.** Call `window:SetDrawer(enabled)` to switch layouts. Call
   `window:SetProgress({total=10,missing=2}, window:IsShown())` after changes,
   including while collapsed. A compact first tab hides chrome; pass

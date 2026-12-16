@@ -21,16 +21,17 @@ local function drawerBar(ui,opts,db,layout,toggleDrawer)
     fill(bar,-1,-1,W+2,44,edge)
     fill(bar,0,0,W,42,night,"BORDER")
     -- Crop the center of the full-height artwork without stretching it.
-    if opts.background then
-        local backdrop = ui.art(bar,opts.background,0,0,W,42)
+    local background = opts.drawerBackground or opts.background
+    if background then
+        local backdrop = ui.art(bar,background,0,0,W,42)
         backdrop:SetTexCoord(0,1,24/88,66/88)
     end
     ui.logo(bar,10,5,31)
     label(bar,50,0,132,40,14,gold,"LEFT",opts.brand)
-    local count = label(bar,opts.background and 157 or 210,0,opts.background and 67 or 81,40,15,white,"RIGHT")
+    local count = label(bar,200,0,91,40,15,white,"RIGHT")
     local progress = fill(bar,0,40,W,2,mint,"ARTWORK")
     local settings = button(bar,302,0,40,40,function() opts.open(opts.settings) end)
-    symbol(settings,"G",0,0,40,40,21,opts.background and white or dim)
+    symbol(settings,"G",0,0,40,40,21,background and white or dim)
     local toggle = button(bar,343,0,40,40,toggleDrawer)
     local chevron = symbol(toggle,"D",0,0,40,40,18,gold)
     local function pointChevron()
