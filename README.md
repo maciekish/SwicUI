@@ -1,0 +1,95 @@
+# SwicUI
+
+Shared windows, drawers and searchable settings for **World of Warcraft: Forever**.
+Install it once. Each addon controls its own data, saves and commands. SwicUI
+doesn't open a window of its own.
+
+## Installation
+
+Use **Install from URL** in WowUp with https://github.com/maciekish/SwicUI,
+or extract the **Forever ZIP** from [Releases](https://github.com/maciekish/SwicUI/releases/latest)
+into `_forever_/Interface/AddOns`. The path must be `SwicUI/SwicUI.toc`, not a
+GitHub source folder. Restart the game after a first install and enable SwicUI
+alongside the addon that uses it.
+
+## Build an addon with SwicUI
+
+Declare the dependency in your addon's TOC. Do not embed a copy.
+
+```ini
+## Interface: 16001
+## Title: MyLog
+## Dependencies: SwicUI
+## SavedVariablesPerCharacter: MyLogDB
+MyLog.lua
+```
+
+Initialize the panel after saved variables load. This example makes a small
+window with a second, searchable Settings tab. Type `/mylog` to open it.
+
+```lua
+local events = CreateFrame("Frame")
+events:RegisterEvent("PLAYER_LOGIN")
+events:SetScript("OnEvent", function()
+    MyLogDB = MyLogDB or {enabled={drawer=false}, collapsed={}}
+    local db, window, tab = MyLogDB, nil, 1
+    local function draw()
+        window:Restore()
+        local start = window:Layout(tab,false,"Field notes")
+        start = window:LayoutSearch(start,tab==2)
+        local rows = {}
+        if tab==2 then
+            rows[1] = {key="hints",label="Show hints",on=db.enabled.hints~=false}
+        end
+        local groups = tab==2 and {{key="display",name="Display",rows=rows}} or {}
+        window:Render(groups,{start=start,folds=db.collapsed,
+            empty=db.enabled.hints==false and "No entries" or "Add a field note to begin"})
+    end
+    local function open(index)
+        tab = index or 1
+        window:ResetSearch()
+        window:ResetScroll()
+        draw()
+        window:Show()
+    end
+    window = SwicUI.new({
+        id="MyLog",tabs={"Notes","Settings"},open=open,select=open,redraw=draw,
+        click=function(row) db.enabled[row.key]=not row.on; draw() end,
+    },db)
+    SLASH_MYLOG1 = "/mylog"
+    SlashCmdList.MYLOG = function() open(1) end
+end)
+```
+
+- **Window.** Give every host a unique `id` and its own saved table. The table stores
+  scale, positions and `enabled.drawer`. Tab 2 is Settings by default. Pass a
+  `translate(key)` function for localized captions, and optional `brand`,
+  `background` (384:88; the drawer crops its middle), or `logo(parent,x,y,size)`.
+- **Drawer.** Call `window:SetDrawer(enabled)` to switch layouts. Call
+  `window:SetProgress({total=10,missing=2}, window:IsShown())` after changes,
+  including while collapsed. A compact first tab hides chrome; pass
+  `compact=true` to both Layout (second argument) and Render. Use
+  `shrinking=true` when rows disappear. The user can drag either layout, snap
+  within five physical pixels of an edge or twelve of a center axis, and change
+  scale from 65% to 125%. A low bar can grow upward.
+- **Lists.** Supply stable group keys and names. Nest groups under `children`
+  or provide `rows`. Use `flat=true` for a list without headings. Settings
+  search filters a temporary view and keeps collapsed preferences intact.
+  `describe(row)` can provide detail, value, color, amount or removable state.
+  Optional callbacks include `edit(row,groupKey)`, `remove(row)`, `cancel()`
+  and `hidden()`. Validation and persistence belong to the host.
+- **Extras.** `SwicUI.editor(window,submit,cancel)` returns a link and quantity
+  form. `window.ui.minimap(db,open)` uses the host's `icon` and `minimapTip`
+  with a collector or a standalone drag button. `window:Animate(factory,title)`
+  animates a host card with Start and Fly methods; Restore cancels the motion.
+- **Distribution.** Each addon ships its own folder. Set SwicUI as a required
+  dependency on the distribution platform as well as in the TOC. The TOC
+  controls load order; it cannot download missing files.
+
+## Development
+
+Run `lua5.1 tests/check.lua` (with `luac5.1` on PATH) and
+`python3 -B scripts/test_release.py`. See [AGENTS.md](AGENTS.md) for release gates.
+The [Inter](https://github.com/rsms/inter) text font is distributed under
+[OFL 1.1](SwicUI/Media/Inter-OFL.txt). The original outline symbols are generated
+with `python3 tools/build_icons.py` using FontTools, not drawn every frame.

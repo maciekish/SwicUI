@@ -1,0 +1,126 @@
+"""Build SwicUI's original TrueType UI symbols: python3 tools/build_icons.py (fonttools)."""
+from math import cos, sin, pi, tau
+from pathlib import Path
+
+from fontTools.fontBuilder import FontBuilder
+from fontTools.pens.ttGlyphPen import TTGlyphPen
+
+# Every glyph has the same em box and advance so the compass layers line up.
+glyphs, metrics, cmap = {}, {}, {}
+pen = TTGlyphPen(None)
+
+
+def point(x, y):
+    return round(500 + x), round(300 + y)
+
+
+def polar(r, angle):
+    return r * cos(angle), r * sin(angle)
+
+
+def polygon(points, rounding=0, hole=False):
+    area = sum(x*v - y*u for (x, y), (u, v) in zip(points, points[1:] + points[:1]))
+    if (area > 0) != hole:
+        points.reverse()
+    for i, (x, y) in enumerate(points):
+        def towards(other):
+            return point(x + (other[0]-x)*rounding, y + (other[1]-y)*rounding)
+        (pen.moveTo if i == 0 else pen.lineTo)(towards(points[i-1]))
+        if rounding:
+            pen.qCurveTo(point(x, y), towards(points[(i+1) % len(points)]))
+    pen.closePath()
+
+
+def capsule(x, y, radius, half=0, hole=False):
+    # Eight circular arcs, with straight tangents for the switch track.
+    direction = 1 if hole else -1
+    for side in (1, -1):
+        base = -direction*pi/2 if side == 1 else direction*pi/2
+        def arc(angle, r=radius):
+            dx, dy = polar(r, angle)
+            return point(x + half*side + dx, y + dy)
+        (pen.moveTo if side == 1 else pen.lineTo)(arc(base))
+        for i in range(4):
+            a = base + direction*i*pi/4
+            pen.qCurveTo(arc(a + direction*pi/8, radius/cos(pi/8)), arc(a + direction*pi/4))
+    pen.closePath()
+
+
+def save(code, name):
+    glyph = pen.glyph()
+    glyph.recalcBounds({})
+    glyphs[name] = glyph
+    metrics[name] = (1000, getattr(glyph, "xMin", 0))
+    if code:
+        cmap[ord(code)] = name
+
+
+save(None, ".notdef")
+save(" ", "space")
+
+# A simplified rose retains the gold, bronze, ivory and navy at small sizes.
+capsule(0, 0, 403)
+capsule(0, 0, 357, hole=True)
+for i in range(4):
+    angle = pi/4 + i*pi/2
+    polygon([polar(298, angle), polar(112, angle-.62), (0, 0), polar(112, angle+.62)])
+save("R", "rose")
+points = [polar(r, i*pi/4) for i, r in enumerate((445, 132, 492, 132, 445, 132, 445, 132))]
+polygon(points)
+save("N", "needles")
+for i in range(0, 8, 2):
+    polygon([(0, 0), points[i-1], points[i]])
+save("F", "facets")
+capsule(0, 0, 91)
+capsule(0, 0, 44, hole=True)
+save("H", "hub")
+
+gear = []
+for i in range(8):
+    for turn, radius in ((-.5,329),(-.29,344),(-.19,461),(.19,461),(.29,344)):
+        gear.append(polar(radius, (i+turn)*pi/4))
+polygon(gear, .23)
+capsule(0, 0, 173, hole=True)
+save("G", "gear")
+
+for code, name, x in (("0","off",-184), ("1","on",184)):
+    capsule(0, 0, 271, 184)
+    capsule(0, 0, 199, 184, hole=True)
+    capsule(x, 0, 134)
+    save(code, name)
+
+for code, name in (("C","checked"), ("A","attention")):
+    capsule(0, 0, 392)
+    capsule(0, 0, 316, hole=True)
+    if code == "C":
+        polygon([(-230,0), (-170,60), (-65,-45), (165,184), (225,123), (-65,-166)], .05)
+    else:
+        polygon([(-40,216), (40,216), (34,-45), (-34,-45)], .08)
+        capsule(0, -157, 47)
+    save(code, name)
+
+for code, name, angle in (("D","down",0), ("U","up",pi), ("V","right",pi/2)):
+    polygon([(x*cos(angle)-y*sin(angle), x*sin(angle)+y*cos(angle)) for x,y in
+             [(-368,120),(-278,210),(0,-66),(278,210),(368,120),(0,-246)]], .045)
+    save(code, name)
+for i in (-1,1):
+    polygon([(-290,-210*i),(-210,-290*i),(290,210*i),(210,290*i)], .04)
+save("X", "close")
+polygon([(-352,-353),(-295,-158),(137,274),(275,136),(-158,-295)], .035)
+polygon([(188,325),(259,396),(397,258),(326,187)], .14)
+save("E", "edit")
+
+fb = FontBuilder(1000, isTTF=True)
+fb.setupGlyphOrder(list(glyphs))
+fb.setupCharacterMap(cmap)
+fb.setupGlyf(glyphs)
+fb.setupHorizontalMetrics(metrics)
+fb.setupHorizontalHeader(ascent=800, descent=-200)
+fb.setupOS2(sTypoAscender=800, sTypoDescender=-200, usWinAscent=800, usWinDescent=200)
+fb.setupNameTable({"familyName":"SwicUI Symbols", "styleName":"Regular",
+                   "fullName":"SwicUI Symbols", "psName":"SwicUISymbols-Regular"})
+fb.setupPost()
+fb.setupMaxp()
+fb.setupHead(created=3800000000, modified=3800000000)
+fb.font.recalcTimestamp = False
+fb.save(Path(__file__).resolve().parents[1]/"SwicUI"/"Media"/"Symbols.ttf")
