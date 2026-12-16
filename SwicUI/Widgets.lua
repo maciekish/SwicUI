@@ -84,7 +84,9 @@ function UI.widgets(opts)
             GameTooltip:AddLine(self.tip, .9,.93,1,true)
             GameTooltip:Show()
         end)
-        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        b:SetScript("OnLeave", function(self)
+            if GameTooltip:GetOwner() == self then GameTooltip:Hide() end
+        end)
         return b
     end
 

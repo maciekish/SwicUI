@@ -127,6 +127,7 @@ function UI.attachList(f,db)
         f.inline = UI.inlineEditor(f,content,rows)
         search:SetScript("OnEditFocusGained",f.inline.Cancel)
     end
+    local actionTint = {dim[1],dim[2],dim[3],.76}
     local function makeRow()
         local r = button(content,0,0,W-12,H,function(self)
             if opts.click then opts.click(self.data,self.groupKey) end
@@ -136,6 +137,17 @@ function UI.attachList(f,db)
         r.name = label(r,46,3,218,20,14,white)
         r.detail = label(r,46,22,220,15,11,dim)
         r.value = label(r,253,0,114,H,12,white,"RIGHT")
+        r.info = button(r,0,6,24,30)
+        r.waypoint = button(r,0,6,24,30,function(self)
+            if r.data and self.tip and self:IsVisible() then opts.waypoint(r.data) end
+        end)
+        symbol(r.info,"I",3,6,18,18,17,actionTint)
+        symbol(r.waypoint,"W",3,6,18,18,17,actionTint)
+        r:SetScript("OnHide",function(self)
+            if not self.info.tip and not self.waypoint.tip then return end
+            local owner = GameTooltip:GetOwner()
+            if owner == self or owner == self.info or owner == self.waypoint then GameTooltip:Hide() end
+        end)
         r.modify = button(r,254,4,84,34,function()
             if f.inline then f.inline:Begin(r.data,r.groupKey)
             else opts.edit(r.data,r.groupKey) end
@@ -146,6 +158,35 @@ function UI.attachList(f,db)
         r.remove = button(r,338,4,30,34,function() opts.remove(r.data) end)
         r.deleteIcon = symbol(r.remove,"X",4,6,22,22,18,dim)
         return r
+    end
+
+    -- Reserve one quiet column for short counts, expanding it for long values.
+    -- Place actions from right to left so a missing arrow never shifts the i.
+    local function actions(r,view,enabled)
+        local info = enabled and view.infoTip ~= "" and view.infoTip or nil
+        local waypoint = enabled and opts.waypoint and view.waypointTip ~= "" and view.waypointTip or nil
+        local width = 114
+        if info or waypoint then
+            width = math.min(width,math.max(60,math.ceil(r.value:GetUnboundedStringWidth())+4))
+        end
+        local x = 367-width
+        r.value:SetPoint("TOPLEFT",x,0)
+        r.value:SetWidth(width)
+        r.info.title, r.info.tip = r.title, info
+        r.waypoint.title, r.waypoint.tip = r.title, waypoint
+        r.info:SetShown(info ~= nil)
+        r.waypoint:SetShown(waypoint ~= nil)
+        if not info and not waypoint then return end
+        x = x-3
+        if info then
+            x = x-24
+            r.info:SetPoint("TOPLEFT",x,-6)
+        end
+        if waypoint then
+            x = x-24
+            r.waypoint:SetPoint("TOPLEFT",x,-6)
+        end
+        return x-46-4
     end
 
     local function paint(r, row, y, nested)
@@ -177,8 +218,9 @@ function UI.attachList(f,db)
         r.name:SetText(view.name or row.label)
         r.name:SetTextColor(unpack(view.muted and dim or white))
         r.detail:SetText(sub)
-        r.name:SetWidth((view.wide and 244 or 204)-indent)
-        r.detail:SetWidth((view.detailWidth or 204)-indent)
+        local room = actions(r,view,row.on ~= false and not edit and not remove) or math.huge
+        r.name:SetWidth(math.min(room,view.wide and 244 or 204)-indent)
+        r.detail:SetWidth(math.min(room,view.detailWidth or 204)-indent)
         r.value:SetShown(not edit)
         r.editable = edit
         r.modify:SetShown(edit)

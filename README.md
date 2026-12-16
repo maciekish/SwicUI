@@ -71,13 +71,19 @@ end)
   `compact=true` to both Layout (second argument) and Render. Use
   `shrinking=true` when rows disappear. The user can drag either layout, snap
   within five physical pixels of an edge or twelve of a center axis, and change
-  scale from 65% to 125%. A low bar can grow upward.
+  scale from 65% to 125%. A low bar can grow upward. Escape closes floating windows but leaves drawers open.
 - **Lists.** Supply stable group keys and names. Nest groups under `children`
   or provide `rows`. Use `flat=true` for a list without headings. Settings
   search filters a temporary view and keeps collapsed preferences intact.
   `describe(row)` can provide detail, value, color, amount or removable state.
   Optional callbacks include `edit(row,groupKey)`, `remove(row)`, `cancel()`
   and `hidden()`. Validation and persistence belong to the host.
+- **Row actions.** For a read-only value, return an `infoTip` string from
+  `describe(row)` to show a circled i. Add a `waypointTip` string and a
+  `waypoint(row)` callback in the window options for a separate arrow to its
+  left. Only the arrow calls the callback. Neither control triggers the row
+  click. Omit either tip to hide its icon. Disabled (`on=false`), editable
+  and removable rows hide both icons.
 - **Inline numbers.** Give each row a stable `key`, a numeric `goal`, an
   optional `max` and a display `amount`. Provide `commitAmount(row,number)`
   to save and refresh, plus `invalidAmount(max)` for the localized error.
@@ -85,8 +91,9 @@ end)
   A refresh follows the same row, group and target rather than the row index.
 - **Extras.** `SwicUI.editor(window,submit,cancel)` returns a link and quantity
   form. `window.ui.minimap(db,open)` uses the host's `icon` and `minimapTip`
-  with a collector or a standalone drag button. `window:Animate(factory,title)`
-  animates a host card with Start and Fly methods; Restore cancels the motion.
+  with a collector or a standalone drag button. `window:Animate(factory,title,duration)`
+  animates a host card with Start and Fly methods. The optional duration is in seconds.
+  Fly receives the same 0 to 2.08 timeline at the chosen speed. Restore cancels the motion.
 - **Distribution.** Each addon ships its own folder. Set SwicUI as a required
   dependency on the distribution platform as well as in the TOC. The TOC
   controls load order; it cannot download missing files.

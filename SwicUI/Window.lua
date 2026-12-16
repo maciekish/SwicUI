@@ -131,7 +131,18 @@ function UI.new(opts,db)
         end
     end
     position()
-    UISpecialFrames[#UISpecialFrames+1] = opts.id.."Panel"
+    -- Escape closes floating panels, never a pinned drawer behind another UI.
+    local function updateEscape()
+        local name = opts.id.."Panel"
+        for i,registered in ipairs(UISpecialFrames) do
+            if registered == name then
+                if drawer then table.remove(UISpecialFrames,i) end
+                return
+            end
+        end
+        if not drawer then UISpecialFrames[#UISpecialFrames+1] = name end
+    end
+    updateEscape()
     local function background(offset, color, layer)
         local tex = f:CreateTexture(nil, layer)
         tex:SetPoint("TOPLEFT", -offset, offset)
@@ -204,7 +215,8 @@ function UI.new(opts,db)
             end
         end)
     end
-    function f:Animate(factory,title)
+    function f:Animate(factory,title,duration)
+        local rate = duration and duration > 0 and 2.08/duration or 1
         stopMoving()
         restore()
         card = card or factory(f)
@@ -221,7 +233,7 @@ function UI.new(opts,db)
             f:SetPoint("CENTER",UIParent,"BOTTOMLEFT",x,y)
         end
         f:SetScript("OnUpdate",function(_,elapsed)
-            t = t+elapsed
+            t = t+elapsed*rate
             if t >= 2.08 then f:Hide(); return end
             local k = ramp(t/.36)
             local fold = k*k*(3-2*k)
@@ -331,6 +343,7 @@ function UI.new(opts,db)
     function f:SetDrawer(enabled)
         restore()
         drawer = enabled
+        updateEscape()
         shadow:SetShown(not drawer)
         db.enabled.drawer = enabled
         position()

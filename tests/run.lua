@@ -52,11 +52,21 @@ local function example(id,drawer)
 end
 local a,b = example("North",true), example("South",false)
 local f,g = a.f,b.f
-assert(#UISpecialFrames==2 and NorthPanel==f and SouthBar==g.bar and f.bar:IsShown() and not g.bar:IsShown())
+assert(#UISpecialFrames==1 and UISpecialFrames[1]=="SouthPanel" and NorthPanel==f and SouthBar==g.bar and f.bar:IsShown() and not g.bar:IsShown())
 assert(not pcall(example,"North",true) and NorthPanel==f)
+-- Escape should close another window, not a pinned drawer.
+UISpecialFrames[2]="AuctionHouseFrame"
+AuctionHouseFrame=CreateFrame("Frame",nil,UIParent)
+AuctionHouseFrame:Show()
+for _,name in ipairs(UISpecialFrames) do _G[name]:Hide() end
+assert(f:IsShown() and not g:IsShown() and not AuctionHouseFrame:IsShown())
+b.open()
 g:SetDrawer(true)
+assert(#UISpecialFrames==1 and UISpecialFrames[1]=="AuctionHouseFrame")
 assert(f.bar:GetBottom()>g.bar:GetTop())
 g:SetDrawer(false)
+g:SetDrawer(false)
+assert(#UISpecialFrames==2 and UISpecialFrames[2]=="SouthPanel")
 local function horizontalBounds(parent)
     local left,right = parent:GetLeft(),parent:GetRight()
     for _,part in ipairs(wow.frames) do
@@ -253,6 +263,10 @@ for _,host in ipairs({a,b}) do
     host.f:Animate(badge,"Saved")
     step(host.f,.4);assert(host.f:IsDeparting())
     host.open();assert(not host.f:IsDeparting())
+    host.f:Animate(badge,"Saved",2.65)
+    step(host.f,2.3);assert(host.f:IsDeparting())
+    step(host.f,.36);assert(not host.f:IsShown())
+    host.open()
     host.f:Animate(badge,"Saved")
     step(host.f,1.9);step(host.f)
     assert(not host.f:IsShown() and not host.f:GetScript("OnUpdate"))

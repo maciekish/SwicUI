@@ -186,6 +186,9 @@ function Frame:SetText(value)
     self:Fire("OnTextChanged",false)
 end
 function Frame:GetText() return self.text end
+-- Approximate advance for layout tests; this mock does not rasterize fonts.
+function Frame:GetUnboundedStringWidth() return #self.text*(self.fs or 12)*.58 end
+function Frame:EnableMouse(enabled) self.mouse = enabled end
 function Frame:HasFocus() return focus == self end
 function Frame:SetFocus()
     if focus then focus:ClearFocus() end
@@ -200,7 +203,7 @@ end
 
 -- Renderer-only properties and client-managed actions not simulated here.
 for method in ([[
-    EnableMouse EnableMouseWheel HighlightText RegisterEvent RegisterForClicks RegisterForDrag
+    EnableMouseWheel HighlightText RegisterEvent RegisterForClicks RegisterForDrag
     SetAutoFocus SetClampedToScreen SetCursorPosition SetDrawLayer SetEndPoint SetFrameStrata
     SetHighlightTexture SetJustifyH SetJustifyV SetMaxLetters SetMovable SetNumeric
     SetRoundLayoutToNearestPixel SetStartPoint SetTextColor SetTextInsets
@@ -228,6 +231,7 @@ function wow.reset()
     Minimap:SetPoint("CENTER")
     GameTooltip = CreateFrame("GameTooltip","GameTooltip",UIParent)
     function GameTooltip:SetOwner(owner) self.owner = owner end
+    function GameTooltip:GetOwner() return self.owner end
     function GameTooltip:AddLine(text) self.line = text end
     GameTooltip:Hide()
 end

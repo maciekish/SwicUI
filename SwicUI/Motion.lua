@@ -36,6 +36,8 @@ function UI.foldMotion(f,content,rows,headers,makeRow,paint,makeHeader)
                     copy:EnableMouse(false)
                     copy.modify:EnableMouse(false)
                     copy.remove:EnableMouse(false)
+                    copy.info:EnableMouse(false)
+                    copy.waypoint:EnableMouse(false)
                     copies[nr] = copy
                 end
                 local h = headers[r.groupKey]

@@ -110,6 +110,15 @@ polygon([(-352,-353),(-295,-158),(137,274),(275,136),(-158,-295)], .035)
 polygon([(188,325),(259,396),(397,258),(326,187)], .14)
 save("E", "edit")
 
+# Small row affordances: a circled i and a map bearing.
+capsule(0, 0, 410)
+capsule(0, 0, 340, hole=True)
+capsule(0, 164, 52)
+polygon([(-49, 54), (49, 54), (49, -210), (-49, -210)], .12)
+save("I", "info")
+polygon([(-392, 18), (351, 353), (20, -393), (-61, -63)], .05)
+save("W", "waypoint")
+
 fb = FontBuilder(1000, isTTF=True)
 fb.setupGlyphOrder(list(glyphs))
 fb.setupCharacterMap(cmap)
