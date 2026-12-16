@@ -1,7 +1,7 @@
 local _, UI = ...
 -- This is the only exported global. All UI state belongs to individual windows.
 SwicUI = UI
-UI.version = "1.2.1"
+UI.version = "1.3.0"
 UI.media = "Interface\\AddOns\\SwicUI\\Media\\"
 local gold, mint, amber = {1,.82,.52}, {.49,.89,.77}, {1,.73,.41}
 local white, dim, edge = {.94,.96,1}, {.65,.73,.84}, {.18,.24,.33}

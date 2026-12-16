@@ -119,6 +119,35 @@ save("I", "info")
 polygon([(-392, 18), (351, 353), (20, -393), (-61, -63)], .05)
 save("W", "waypoint")
 
+# A price tag, a latched chest, a shopping cart, a hammer and a confirmation tick.
+polygon([(-378, 366), (-28, 366), (388, -50), (41, -397), (-378, 22)], .105)
+capsule(-197, 189, 76, hole=True)
+save("S", "sell")
+
+polygon([(-411, 54), (-411, 211), (-297, 339), (297, 339), (411, 211), (411, 54)], .13)
+polygon([(-411, -20), (-89, -20), (-89, -161), (89, -161), (89, -20),
+         (411, -20), (411, -328), (-411, -328)], .08)
+save("T", "stash")
+
+polygon([(-462, 394), (-248, 394), (-201, 235), (439, 235), (322, -110),
+         (-87, -110), (-66, -165), (316, -165), (316, -242), (-133, -242),
+         (-313, 307), (-462, 307)], .06)
+capsule(-71, -351, 77)
+capsule(245, -351, 77)
+save("B", "buy")
+
+# Rotate the hammer as a single outline so the handle joins cleanly at small sizes.
+polygon([(105+x+y, 120-x+y) for x, y in [
+    (-225, 95), (175, 95), (235, 35), (235, -98), (134, -98),
+    (99, -62), (50, -62), (50, -446), (-50, -446), (-50, -62),
+    (-109, -62), (-143, -95), (-225, -95),
+]], .09)
+save("M", "repair")
+
+polygon([(-417, -13), (-327, 77), (-114, -132), (343, 326),
+         (431, 236), (-114, -318)], .07)
+save("K", "confirm")
+
 fb = FontBuilder(1000, isTTF=True)
 fb.setupGlyphOrder(list(glyphs))
 fb.setupCharacterMap(cmap)

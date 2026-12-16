@@ -78,14 +78,16 @@ end)
   `describe(row)` can provide detail, value, color, amount or removable state.
   Optional callbacks include `edit(row,groupKey)`, `remove(row)`, `cancel()`
   and `hidden()`. Validation and persistence belong to the host.
-- **Row actions.** For a read-only value, return an `infoTip` string from
-  `describe(row)` to show a circled i. Add a `waypointTip` string and a
-  `waypoint(row)` callback in the window options for a separate arrow to its
-  left. Set `waypointDisabled=true` with a `waypointTip` to show a dim arrow
-  that explains why navigation is unavailable, even without a callback.
-  Only an active arrow calls the callback. Neither icon triggers the row
-  click. Omit either tip to hide its icon. Disabled (`on=false`), editable
-  and removable rows hide both icons.
+- **Row controls.** On read-only values, `describe(row)` can return an
+  `infoTip` for a circled i, a `waypointTip` for a navigation arrow and an
+  `actionTip` with an `actionIcon` of `"sell"`, `"stash"`, `"buy"`, `"repair"`
+  or `"confirm"`. From left to right: arrow, action, info, value. The action
+  calls `action(row)`, the arrow calls `waypoint(row)` and neither clicks the
+  row. The host handles confirmation and decides when to show the mint tick.
+  Use `actionDisabled=true` or `waypointDisabled=true` to dim that control
+  and keep its tooltip, even without the callback. Omit a tip to hide its
+  control. Unknown action icons hide only the action. Disabled (`on=false`),
+  editable and removable rows hide all three controls.
 - **Inline numbers.** Give each row a stable `key`, a numeric `goal`, an
   optional `max` and a display `amount`. Provide `commitAmount(row,number)`
   to save and refresh, plus `invalidAmount(max)` for the localized error.

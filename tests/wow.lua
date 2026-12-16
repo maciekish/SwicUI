@@ -186,6 +186,8 @@ function Frame:SetText(value)
     self:Fire("OnTextChanged",false)
 end
 function Frame:GetText() return self.text end
+function Frame:SetTextColor(r,g,b,a) self.textColor={r,g,b,a or 1} end
+function Frame:GetTextColor() return unpack(self.textColor) end
 -- Approximate advance for layout tests; this mock does not rasterize fonts.
 function Frame:GetUnboundedStringWidth() return #self.text*(self.fs or 12)*.58 end
 function Frame:EnableMouse(enabled) self.mouse = enabled end
@@ -206,7 +208,7 @@ for method in ([[
     EnableMouseWheel HighlightText RegisterEvent RegisterForClicks RegisterForDrag
     SetAutoFocus SetClampedToScreen SetCursorPosition SetDrawLayer SetEndPoint SetFrameStrata
     SetHighlightTexture SetJustifyH SetJustifyV SetMaxLetters SetMovable SetNumeric
-    SetRoundLayoutToNearestPixel SetStartPoint SetTextColor SetTextInsets
+    SetRoundLayoutToNearestPixel SetStartPoint SetTextInsets
     SetThickness SetUserPlaced SetVertexColor SetWordWrap StartMoving StopMovingOrSizing
 ]]):gmatch("%S+") do Frame[method] = function() end end
 

@@ -1,6 +1,7 @@
 local _, UI = ...
 local W,H,HEADER,SUBHEADER = UI.width,UI.rowHeight,UI.headerHeight,UI.subheaderHeight
 local c = UI.colors
+local actionIcons = {sell="S", stash="T", buy="B", repair="M", confirm="K"}
 local gold,mint,amber,white,dim,edge,field = c.gold,c.mint,c.amber,c.white,c.dim,c.edge,c.field
 
 -- One viewport and a pool of reusable controls per window. Redraws never
@@ -128,6 +129,14 @@ function UI.attachList(f,db)
         search:SetScript("OnEditFocusGained",f.inline.Cancel)
     end
     local actionTint = {dim[1],dim[2],dim[3],.76}
+    local function activate(self)
+        local r = self:GetParent()
+        local callback = opts[self.handler]
+        if not callback or not r.data or not self.tip or self.disabled or not self:IsVisible() then return end
+        -- The host may replace the action with a confirmation on this very row.
+        if GameTooltip:GetOwner() == self then GameTooltip:Hide() end
+        callback(r.data)
+    end
     local function makeRow()
         local r = button(content,0,0,W-12,H,function(self)
             if opts.click then opts.click(self.data,self.groupKey) end
@@ -137,16 +146,19 @@ function UI.attachList(f,db)
         r.name = label(r,46,3,218,20,14,white)
         r.detail = label(r,46,22,220,15,11,dim)
         r.value = label(r,253,0,114,H,12,white,"RIGHT")
-        r.info = button(r,0,6,24,30)
-        r.waypoint = button(r,0,6,24,30,function(self)
-            if r.data and self.tip and not self.disabled and self:IsVisible() then opts.waypoint(r.data) end
-        end)
-        symbol(r.info,"I",3,6,18,18,17,actionTint)
-        symbol(r.waypoint,"W",3,6,18,18,17,actionTint)
+        r.info = button(r,0,6,22,30)
+        r.waypoint = button(r,0,6,22,30,activate)
+        r.action = button(r,0,6,22,30,activate)
+        r.waypoint.handler, r.action.handler = "waypoint", "action"
+        symbol(r.info,"I",2,6,18,18,17,actionTint)
+        r.waypoint.icon = symbol(r.waypoint,"W",2,6,18,18,17,actionTint)
+        r.action.icon = symbol(r.action,"",2,6,18,18,17,dim)
         r:SetScript("OnHide",function(self)
-            if not self.info.tip and not self.waypoint.tip then return end
+            if not self.info.tip and not self.waypoint.tip and not self.action.tip then return end
             local owner = GameTooltip:GetOwner()
-            if owner == self or owner == self.info or owner == self.waypoint then GameTooltip:Hide() end
+            if owner == self or owner == self.info or owner == self.waypoint or owner == self.action then
+                GameTooltip:Hide()
+            end
         end)
         r.modify = button(r,254,4,84,34,function()
             if f.inline then f.inline:Begin(r.data,r.groupKey)
@@ -160,36 +172,43 @@ function UI.attachList(f,db)
         return r
     end
 
-    -- Reserve one quiet column for short counts, expanding it for long values.
-    -- Place actions from right to left so a missing arrow never shifts the i.
+    -- Keep disabled controls hoverable, but never route a click to the row.
+    local function configure(b,title,tip,disabled)
+        if tip == "" or (b.handler and not disabled and not opts[b.handler]) then tip = nil end
+        b.title, b.tip = title, tip or nil
+        b.disabled = b.tip and disabled
+        b:SetAlpha(b.disabled and .45 or 1)
+        b:SetShown(b.tip ~= nil)
+    end
+
+    -- Allocate from the right: hiding one control leaves no empty hit area.
+    local function position(b,x)
+        if not b.tip then return x end
+        x = x-b:GetWidth()
+        b:SetPoint("TOPLEFT",x,-6)
+        return x
+    end
+
     local function actions(r,view,enabled)
-        local info = enabled and view.infoTip ~= "" and view.infoTip or nil
-        local waypoint = enabled and (opts.waypoint or view.waypointDisabled)
-            and view.waypointTip ~= "" and view.waypointTip or nil
+        local icon = enabled and actionIcons[view.actionIcon]
+        configure(r.info,r.title,enabled and view.infoTip)
+        configure(r.waypoint,r.title,enabled and view.waypointTip,view.waypointDisabled)
+        configure(r.action,r.title,icon and view.actionTip,view.actionDisabled)
+        r.action.icon:SetText(r.action.tip and icon or "")
+        r.action.icon:SetTextColor(unpack(icon == "K" and mint or dim))
+
+        local active = r.info.tip or r.waypoint.tip or r.action.tip
         local width = 114
-        if info or waypoint then
-            width = math.min(width,math.max(60,math.ceil(r.value:GetUnboundedStringWidth())+4))
+        if active then
+            width = math.min(width,math.max(46,math.ceil(r.value:GetUnboundedStringWidth())+4))
         end
         local x = 367-width
         r.value:SetPoint("TOPLEFT",x,0)
         r.value:SetWidth(width)
-        r.info.title, r.info.tip = r.title, info
-        r.waypoint.title, r.waypoint.tip = r.title, waypoint
-        -- Keep the mouse target active for the explanation, not for navigation.
-        r.waypoint.disabled = waypoint and view.waypointDisabled
-        r.waypoint:SetAlpha(r.waypoint.disabled and .45 or 1)
-        r.info:SetShown(info ~= nil)
-        r.waypoint:SetShown(waypoint ~= nil)
-        if not info and not waypoint then return end
-        x = x-3
-        if info then
-            x = x-24
-            r.info:SetPoint("TOPLEFT",x,-6)
-        end
-        if waypoint then
-            x = x-24
-            r.waypoint:SetPoint("TOPLEFT",x,-6)
-        end
+        if not active then return end
+        x = position(r.info,x-3)
+        x = position(r.action,x)
+        x = position(r.waypoint,x)
         return x-46-4
     end
 
@@ -222,9 +241,9 @@ function UI.attachList(f,db)
         r.name:SetText(view.name or row.label)
         r.name:SetTextColor(unpack(view.muted and dim or white))
         r.detail:SetText(sub)
-        local room = actions(r,view,row.on ~= false and not edit and not remove) or math.huge
-        r.name:SetWidth(math.min(room,view.wide and 244 or 204)-indent)
-        r.detail:SetWidth(math.min(room,view.detailWidth or 204)-indent)
+        local room = actions(r,view,row.on ~= false and not edit and not remove)
+        r.name:SetWidth((room or (view.wide and 244 or 204))-indent)
+        r.detail:SetWidth(math.min(room or math.huge,view.detailWidth or room or 204)-indent)
         r.value:SetShown(not edit)
         r.editable = edit
         r.modify:SetShown(edit)
