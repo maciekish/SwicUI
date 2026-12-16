@@ -72,6 +72,12 @@ end)
   `shrinking=true` when rows disappear. The user can drag either layout, snap
   within five physical pixels of an edge or twelve of a center axis, and change
   scale from 65% to 125%. A low bar can grow upward. Escape closes floating windows but leaves drawers open.
+- **Drawer page changes.** Capture the current height (zero when hidden),
+  call `window:Restore()`, lay out the new page with Layout and Render,
+  then call `window:Reveal(oldHeight)`. This eases the height and fades in
+  the incoming controls together. On a data refresh, pass the transition
+  returned by `Restore()` back to `Reveal` after rendering if it was non-nil.
+  On a new selection, ignore the previous transition.
 - **Lists.** Supply stable group keys and names. Nest groups under `children`
   or provide `rows`. Use `flat=true` for a list without headings. Settings
   search filters a temporary view and keeps collapsed preferences intact.

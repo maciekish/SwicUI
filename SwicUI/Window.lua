@@ -221,15 +221,22 @@ function UI.new(opts,db)
     local progressRail = fill(body,0,H,W,m.progress,edge)
     local progress = fill(body,0,H,W,m.progress,mint,"ARTWORK")
 
-    local card
+    local card, reveal
     function f:IsDeparting()
         return card and card:IsShown()
     end
     local function restore()
+        local interrupted = reveal
+        if reveal then
+            reveal = nil
+            body:ClearAllPoints()
+            body:SetAllPoints(f)
+            body:SetAlpha(1)
+        end
         closing = false
         f:SetScript("OnUpdate",nil)
         f:SetClipsChildren(false)
-        if not f:IsDeparting() then return end
+        if not f:IsDeparting() then return interrupted end
         card:Hide()
         f:SetAlpha(1)
         body:SetAlpha(1)
@@ -237,7 +244,43 @@ function UI.new(opts,db)
         body:Show()
         position()
     end
+    -- The frame changes height, but the incoming tabs, list and footer use
+    -- their final geometry throughout. Never slide the footer across rows.
+    local function showPage()
+        local t = reveal.t
+        local eased = t*t*(3-2*t)
+        f:SetHeight(math.max(1,reveal.from+(reveal.to-reveal.from)*eased))
+        body:SetAlpha(eased)
+        body:SetPoint("TOPLEFT",0,(bar.growsUp and -1 or 1)*m.pageInset*(1-eased))
+    end
+    function f:SetPageHeight(height)
+        if closing then return end
+        if reveal then
+            -- A section can unfold while a new page is still appearing.
+            reveal.to = height
+            body:SetHeight(height)
+            showPage()
+        else
+            self:SetSize(W,height)
+        end
+    end
+    local function pageStep(_,elapsed)
+        reveal.t = ramp(reveal.t+elapsed/.22)
+        showPage()
+        if reveal.t==1 then restore() end
+    end
+    function f:Reveal(from)
+        if not drawer or closing or self:IsDeparting() then return end
+        local resumed = type(from)=="table"
+        reveal = {from=resumed and from.from or from, to=f:GetHeight(), t=resumed and from.t or 0}
+        body:ClearAllPoints()
+        body:SetSize(W,reveal.to)
+        self:SetClipsChildren(true)
+        showPage()
+        self:SetScript("OnUpdate",pageStep)
+    end
     slideDrawer = function(from,to,shifts)
+        if reveal and to~=0 then restore() end
         closing = to == 0
         if closing then bar:PointChevron(false) end
         local t = 0

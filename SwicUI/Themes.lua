@@ -8,7 +8,7 @@ local metrics = {
     width=384, windowHeaderHeight=88, drawerHeight=42, footerHeight=38,
     progress=2, frame=1, shadow=3, padding=16, formMargin=14, indent=12,
     headerHeight=24, subheaderHeight=22, rowHeight=42, rule=1, viewport=400,
-    track=15, gutter=12, rail=3, thumb=6, minThumb=24, scrollInset=4,
+    track=15, gutter=12, rail=3, thumb=6, minThumb=24, scrollInset=4, pageInset=6,
     tabHeight=34, tabInset=15, searchHeight=44, editHeight=30, editInset=8,
     formHeight=66, rowText=46, rowIcon=12, rowIconSize=24, actionWidth=22,
     editWidth=84, editButton=30, valueWidth=114, buttonHeight=34,
