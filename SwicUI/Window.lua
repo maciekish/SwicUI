@@ -306,7 +306,6 @@ function UI.new(opts,db)
 
 
     f.body, f.foot, f.ui, f.options, f.bar = body, foot, ui, opts, bar
-    UI.attachList(f,db)
     function f:Layout(tab,compact,text)
         close.tip = opts.closeTip and L(opts.closeTip)
         subtitle:SetText(text or "")
@@ -352,6 +351,7 @@ function UI.new(opts,db)
         f:ResetSearch()
         if opts.hidden then opts.hidden() end
     end)
+    UI.attachList(f,db)
     function f:ResetPosition()
         if drawer then db.drawerAnchor,db.drawerX,db.drawerY = nil,nil,nil
         else db.x, db.y, db.anchor = nil, nil, nil end

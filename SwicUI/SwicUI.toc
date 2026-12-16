@@ -2,9 +2,11 @@
 ## Title: SwicUI
 ## Notes: Shared windows, drawers and settings for World of Warcraft: Forever addons.
 ## Author: maciekish
-## Version: 1.0.0
+## Version: 1.1.0
 
 Core.lua
 Widgets.lua
 Window.lua
+Inline.lua
 List.lua
+Motion.lua

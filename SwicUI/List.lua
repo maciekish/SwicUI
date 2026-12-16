@@ -30,10 +30,16 @@ function UI.attachList(f,db)
     thumb:SetColorTexture(unpack(gold))
     local travel, grab = 0, 0
 
-    local function scrollTo(value)
+    local function scrollTo(value,layout)
         offset = math.min(limit, math.max(0,value))
         viewport:SetVerticalScroll(offset)
         local bottom = offset+viewport:GetHeight()
+        if not layout and f.inline and f.inline:IsShown() then
+            local top = f.inline:GetTop()
+            if top <= viewport:GetBottom() or f.inline:GetBottom() >= viewport:GetTop() then
+                f.inline:Cancel()
+            end
+        end
         for _,row in ipairs(rows) do
             if row:IsShown() then
                 row.separator:SetShown(row.bottom < content:GetHeight() and math.abs(row.bottom-bottom) > 2)
@@ -116,6 +122,11 @@ function UI.attachList(f,db)
         erase:SetShown(query ~= "")
         return visible and y+44 or y, query
     end
+    if opts.commitAmount then
+        assert(opts.invalidAmount,"SwicUI: provide an invalidAmount message")
+        f.inline = UI.inlineEditor(f,content,rows)
+        search:SetScript("OnEditFocusGained",f.inline.Cancel)
+    end
     local function makeRow()
         local r = button(content,0,0,W-12,H,function(self)
             if opts.click then opts.click(self.data,self.groupKey) end
@@ -125,7 +136,10 @@ function UI.attachList(f,db)
         r.name = label(r,46,3,218,20,14,white)
         r.detail = label(r,46,22,220,15,11,dim)
         r.value = label(r,253,0,114,H,12,white,"RIGHT")
-        r.modify = button(r,254,4,84,34,function() opts.edit(r.data, r.groupKey) end)
+        r.modify = button(r,254,4,84,34,function()
+            if f.inline then f.inline:Begin(r.data,r.groupKey)
+            else opts.edit(r.data,r.groupKey) end
+        end)
         fill(r.modify,0,2,84,30,field)
         r.amount = label(r.modify,2,0,54,34,13,gold,"CENTER")
         symbol(r.modify,"E",58,7,19,19,18,gold)
@@ -142,7 +156,7 @@ function UI.attachList(f,db)
         local view = opts.describe and opts.describe(row) or row
         local color = view.color or (row.on and mint or dim)
         local sub = view.detail or ""
-        local edit = view.amount ~= nil and opts.edit ~= nil
+        local edit = view.amount ~= nil and (opts.edit ~= nil or (f.inline ~= nil and row.goal ~= nil))
         local remove = view.removable and opts.remove ~= nil
         r.modify.tip, r.remove.tip = view.editTip, view.removeTip
         r.amount:SetText(view.amount or "")
@@ -166,11 +180,13 @@ function UI.attachList(f,db)
         r.name:SetWidth((view.wide and 244 or 204)-indent)
         r.detail:SetWidth((view.detailWidth or 204)-indent)
         r.value:SetShown(not edit)
+        r.editable = edit
         r.modify:SetShown(edit)
         r.remove:SetShown(not not remove)
     end
     local headers = {}
     local folds = {}
+    local motion
     local function makeHeader(nested)
         local height = nested and SUBHEADER or HEADER
         local b = place(CreateFrame("Button", nil, content),0,0,W-12,height)
@@ -178,7 +194,7 @@ function UI.attachList(f,db)
             local key = self.section
             folds[key] = not folds[key]
             if opts.cancel then opts.cancel() end
-            draw()
+            motion:toggle(self,folds[key],offset)
         end)
         local inset = nested and 32 or 16
         local tint = nested and dim or gold
@@ -191,6 +207,11 @@ function UI.attachList(f,db)
     end
 
     function f:Render(groups,view)
+        if not motion then
+            motion = UI.foldMotion(f,content,rows,headers,makeRow,paint,makeHeader)
+            f:HookScript("OnHide",motion.finish)
+        end
+        motion.finish()
         local compact, shrinking, start = view.compact, view.shrinking, view.start
         folds = query ~= "" and searchFolds or view.folds or folds
         if query ~= "" then groups = UI.search(groups,query,L) end
@@ -255,18 +276,26 @@ function UI.attachList(f,db)
         local bottom = compact and 0 or 38
         local room = db.enabled.drawer ~= false and f.bar.room or UIParent:GetHeight()/f:GetScale()-20
         local available = room-start-bottom-12
-        local height = math.min(y, math.max(48,math.min(400,available)))
-        f:SetSize(W,start+height+bottom)
         viewport:ClearAllPoints()
-        place(viewport,0,start,W-12,height)
-        content:SetHeight(y)
-        limit = math.max(0,y-height)
+        viewport:SetPoint("TOPLEFT",0,-start)
+        viewport:SetRoundLayoutToNearestPixel(true)
         track:ClearAllPoints()
-        place(track,W-15,start+4,15,height-8)
-        track:SetShown(limit > 0)
-        thumb:SetHeight(math.max(24,(height-8)*height/y))
-        travel = height-8-thumb:GetHeight()
-        scrollTo(offset)
+        track:SetPoint("TOPLEFT",W-15,-start-4)
+        track:SetRoundLayoutToNearestPixel(true)
+        motion.layout = function(total,scroll)
+            local height = math.min(total, math.max(48,math.min(400,available)))
+            f:SetSize(W,start+height+bottom)
+            viewport:SetSize(W-12,height)
+            content:SetHeight(total)
+            limit = math.max(0,total-height)
+            track:SetSize(15,height-8)
+            track:SetShown(limit > 0)
+            thumb:SetHeight(math.max(24,(height-8)*height/total))
+            travel = height-8-thumb:GetHeight()
+            scrollTo(scroll or offset,true)
+        end
+        motion.layout(y)
+        if f.inline then f.inline:Sync() end
         if shrinking then f:Slide(oldHeight,f:GetHeight(),shifts) end
     end
 end

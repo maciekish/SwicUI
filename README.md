@@ -78,6 +78,11 @@ end)
   `describe(row)` can provide detail, value, color, amount or removable state.
   Optional callbacks include `edit(row,groupKey)`, `remove(row)`, `cancel()`
   and `hidden()`. Validation and persistence belong to the host.
+- **Inline numbers.** Give each row a stable `key`, a numeric `goal`, an
+  optional `max` and a display `amount`. Provide `commitAmount(row,number)`
+  to save and refresh, plus `invalidAmount(max)` for the localized error.
+  The value changes in place. Return or the check saves, Escape cancels.
+  A refresh follows the same row, group and target rather than the row index.
 - **Extras.** `SwicUI.editor(window,submit,cancel)` returns a link and quantity
   form. `window.ui.minimap(db,open)` uses the host's `icon` and `minimapTip`
   with a collector or a standalone drag button. `window:Animate(factory,title)`
