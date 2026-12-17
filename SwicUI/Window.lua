@@ -51,13 +51,14 @@ local function drawerBar(ui,opts,db,layout,toggleDrawer)
     local outline = fill(bar,-m.frame,-m.frame,W+2*m.frame,H+2*m.frame,c.edge)
     local plate = fill(bar,0,0,W,H,c.night,"BORDER")
     local sky = ui.backdrop(bar,"drawer",0,0,W,H)
+    ui.bezel(bar)
     local trim = ui.place(CreateFrame("Frame",nil,bar),0,0,W,H)
     ui.corners(trim,W)
     ui.logo(trim,m.barInset,math.ceil((H-m.drawerLogo)/2)-1,m.drawerLogo)
     local gearX = W-2*B-2
-    local brand = label(bar,m.barTitleInset,0,gearX-m.barTitleInset-120,B,"barTitle",c.gold,"LEFT",opts.brand)
+    local brand = label(bar,m.barTitleInset,0,gearX-m.barTitleInset-104,B,"barTitle",c.gold,"LEFT",opts.brand)
     local count = label(bar,gearX-102,0,91,B,"count",c.white,"RIGHT")
-    local progress = fill(bar,0,H-m.progress,W,m.progress,c.mint,"ARTWORK")
+    local progress = fill(bar,0,H-m.progress,W,m.progress,c.mint,"OVERLAY")
     -- A portrait crop, not a rotated title. Leave the middle of the rail
     -- available as a drag handle and keep both controls at full hit size.
     local sw,sh = m.sideWidth,m.sideHeight
@@ -168,8 +169,56 @@ local function drawerBar(ui,opts,db,layout,toggleDrawer)
 end
 
 
--- Offset only initial positions. Each host owns its saved anchors and can
--- still dock independently, including when another host is disabled.
+local function navigation(f,ui,opts,top)
+    local m,c = ui.theme.metrics,ui.theme.colors
+    local width,pad = m.sidebarWidth,m.padding
+    local rail = ui.place(CreateFrame("Frame",nil,f.body),-width,top,width,m.settingsHeight-top)
+    ui.fill(rail,width-1,0,1,m.settingsHeight-top,c.edge)
+    local entries = {}
+    local function pick(self) opts.sidebar(self.navKey) end
+    function f:Navigation(items,active)
+        local y = pad/2
+        for i,item in ipairs(items) do
+            local b = entries[i]
+            if not b then
+                b = ui.button(rail,0,0,width-1,m.navHeight,pick)
+                b.plate = ui.fill(b,0,0,width-1,m.navHeight,c.field)
+                b.mark = ui.fill(b,0,0,m.progress,m.navHeight,c.gold,"BORDER")
+                b.title = ui.label(b,pad,0,width-2*pad,m.navHeight,"tab",c.white)
+                b.divider = ui.fill(b,pad,-pad/2,width-2*pad,1,c.edge)
+                entries[i] = b
+            end
+            if item.divider then y = y+pad end
+            b.navKey = item.key
+            local chosen = item.key==active
+            b:SetPoint("TOPLEFT",0,-y)
+            b.divider:SetShown(not not item.divider)
+            b.mark:SetShown(chosen)
+            b.plate:SetShown(chosen)
+            b.title:SetText(opts.translate(item.name))
+            b.title:SetTextColor(unpack(chosen and c.gold or c.white))
+            b:Show()
+            y = y+m.navHeight
+        end
+        for i=#items+1,#entries do entries[i]:Hide() end
+    end
+    -- Fade the independent dialog, not the anchored drawer behind it.
+    local function stop()
+        f.body:SetScript("OnUpdate",nil)
+        f:SetAlpha(1)
+    end
+    f:HookScript("OnShow",function()
+        local t = 0
+        f:SetAlpha(0)
+        f.body:SetScript("OnUpdate",function(_,dt)
+            t = ramp(t+dt/.16)
+            f:SetAlpha(1-(1-t)^2)
+            if t==1 then stop() end
+        end)
+    end)
+    f:HookScript("OnHide",stop)
+end
+
 local slots, nextSlot = {}, 0
 local function identity(text) return text end
 
@@ -182,16 +231,24 @@ function UI.new(opts,db)
     opts.settings = opts.settings or 2
     assert(opts.tabs and opts.tabs[opts.settings] and opts.open and opts.select and opts.redraw,
         "SwicUI: provide tabs, settings, open, select and redraw")
-    if not slots[opts.id] then
+    if not opts.sidebar and not slots[opts.id] then
         slots[opts.id] = nextSlot
         nextSlot = (nextSlot+1)%6
     end
-    opts.slot = slots[opts.id]
+    opts.slot = slots[opts.id] or 0
     db.enabled = db.enabled or {}
     db.scalePercent = UI.scalePercent(db.scalePercent)
     local theme = UI.resolveTheme(db.theme,opts)
     local m,c = theme.metrics,theme.colors
-    local W,H = m.width,m.windowHeaderHeight
+    local side = opts.sidebar and m.sidebarWidth or 0
+    local W,H = m.width+side,opts.sidebar and m.settingsHeader or m.windowHeaderHeight
+    local function scale()
+        local n = db.scalePercent/100
+        if opts.sidebar then
+            n = math.min(n,(UIParent:GetWidth()-16)/W,(UIParent:GetHeight()-16)/m.settingsHeight)
+        end
+        return n
+    end
     local gold,mint,white,dim,edge,night = c.gold,c.mint,c.white,c.dim,c.edge,c.night
     local ui, L = UI.widgets(opts,theme), opts.translate
     local place,fill,button,label,symbol = ui.place,ui.fill,ui.button,ui.label,ui.symbol
@@ -203,9 +260,9 @@ function UI.new(opts,db)
     f:EnableMouse(true)
     f:EnableMouseWheel(true)
     f:SetRoundLayoutToNearestPixel(true)
-    f:SetScale(db.scalePercent/100)
+    f:SetScale(scale())
     local slideDrawer
-    local drawer = db.enabled.drawer ~= false
+    local drawer = not opts.sidebar and db.enabled.drawer ~= false
     local closing
     local position
     local bar = drawerBar(ui,opts,db,function()
@@ -263,9 +320,11 @@ function UI.new(opts,db)
     shadow:SetShown(not drawer)
     local border = background(m.frame, edge, "BORDER")
     local canvas = background(0, night, "ARTWORK")
+    ui.bezel(f)
     local body = CreateFrame("Frame", nil, f)
-    body:SetAllPoints(f)
-    local top = place(CreateFrame("Frame", nil, body), 0,0,W,H)
+    body:SetPoint("TOPLEFT",side,0)
+    body:SetPoint("BOTTOMRIGHT",0,0)
+    local top = place(CreateFrame("Frame", nil, body), -side,0,W,H)
     top:EnableMouse(true)
     top:RegisterForDrag("LeftButton")
     local moving
@@ -279,15 +338,25 @@ function UI.new(opts,db)
         position()
     end
     top:SetScript("OnDragStop",stopMoving)
-    ui.backdrop(top,"window",0,0,W,H)
+    ui.backdrop(top,opts.sidebar and "drawer" or "window",0,0,W,H)
     ui.corners(top,W)
     ui.logo(top,m.logoInset,math.floor((H-m.logo)/2)-1,m.logo)
     label(top,m.titleInset,H/2-26,W-m.titleInset-96,26,"title",gold,"LEFT",opts.brand)
     local subtitle = label(top,m.titleInset,H/2+2,W-m.titleInset-94,20,"subtitle",white)
     local close = button(top,W-m.closeButton-6,5,m.closeButton,m.closeButton,function() f:Hide() end)
     symbol(close,"X",4,4,m.closeButton-8,m.closeButton-8,"close",white)
-    local progressRail = fill(body,0,H,W,m.progress,edge)
-    local progress = fill(body,0,H,W,m.progress,mint,"ARTWORK")
+    local gear
+    if opts.standalone then
+        local spin
+        gear = button(top,W-2*m.closeButton-12,5,m.closeButton,m.closeButton,function()
+            spin()
+            opts.open(opts.settings)
+        end)
+        spin = turn(gear,symbol(gear,"G",0,0,m.closeButton,m.closeButton,"close",white),"Gopqrstu",.32)
+    end
+    local progressRail = fill(body,-side,H,W,m.progress,edge)
+    local progress = fill(body,0,H,W,m.progress,mint,"OVERLAY")
+    progress:Hide()
 
     local card, reveal
     function f:IsDeparting()
@@ -381,7 +450,9 @@ function UI.new(opts,db)
         if shifts then f.viewport:SetHeight(from-chrome) end
         f:SetScript("OnUpdate",function(_,elapsed)
             t = ramp(t+elapsed/.2)
-            local left = (1-t)^3
+            -- Let outgoing text fade before the next row fills its space.
+            local slide = shifts and to<from and ramp((t-.24)/.76) or t
+            local left = (1-slide)^3
             if lateral then f:SetWidth(math.max(1,width*left))
             else f:SetHeight(math.max(1,to+(from-to)*left)) end
             if shifts then
@@ -431,26 +502,26 @@ function UI.new(opts,db)
     end
 
     local tabs = {}
-    local titles = opts.tabs
-    local tabWidth,tabHeight,tabTop = W/#titles,m.tabHeight,H+m.progress
+    local titles = (opts.sidebar or opts.standalone) and {} or opts.tabs
+    local tabWidth,tabHeight,tabTop = W/math.max(1,#titles),m.tabHeight,H+m.progress
     for i, name in ipairs(titles) do
         local b = button(body, (i-1)*tabWidth,tabTop,tabWidth,tabHeight, function() opts.select(i) end)
         b.caption = label(b,0,0,tabWidth,tabHeight,"tab",white,"CENTER",L(name))
         b.line = fill(b,m.tabInset,tabHeight-m.progress,tabWidth-2*m.tabInset,m.progress,gold)
         tabs[i] = b
     end
-    local divider = fill(body,0,tabTop+tabHeight,W,1,edge)
+    local divider = fill(body,0,tabTop+tabHeight,m.width,1,edge)
 
     local foot = CreateFrame("Frame", nil, body)
     foot:SetPoint("BOTTOMLEFT",0,0)
-    foot:SetSize(W,m.footerHeight)
-    fill(foot,0,0,W,1,edge)
+    foot:SetSize(m.width,m.footerHeight)
+    fill(foot,0,0,m.width,1,edge)
     -- Preview the percentage on a stationary rail; resize only on release.
-    local zoom = place(CreateFrame("Frame",nil,foot),0,1,W,m.footerHeight-1)
+    local zoom = place(CreateFrame("Frame",nil,foot),0,1,m.width,m.footerHeight-1)
     local left = m.padding+m.zoomCaption
     local rail = m.slider-m.knob
     local caption = label(zoom,m.padding,0,m.zoomCaption,m.footerHeight-2,"caption",white)
-    local percent = label(zoom,left+m.slider+6,0,W-m.padding-left-m.slider-6,m.footerHeight-2,"percent",gold,"RIGHT")
+    local percent = label(zoom,left+m.slider+6,0,m.width-m.padding-left-m.slider-6,m.footerHeight-2,"percent",gold,"RIGHT")
     local slider = place(CreateFrame("Frame",nil,zoom),left,2,m.slider,m.footerHeight-6)
     slider:EnableMouse(true)
     local center = math.floor((m.footerHeight-6-m.trackHeight)/2+.5)
@@ -467,7 +538,7 @@ function UI.new(opts,db)
     end
     local function resize()
         restore()
-        f:SetScale(db.scalePercent/100)
+        f:SetScale(scale())
         bar:SetScale(db.scalePercent/100)
         position()
         ui.resize()
@@ -480,6 +551,7 @@ function UI.new(opts,db)
         if save and n and n ~= db.scalePercent then
             db.scalePercent = n
             resize()
+            if opts.scaleChanged then opts.scaleChanged(n) end
         end
         showScale(db.scalePercent)
     end
@@ -495,6 +567,7 @@ function UI.new(opts,db)
     end)
     slider:SetScript("OnMouseUp",function(_,key) if key == "LeftButton" then finishScale(true) end end)
     slider:SetScript("OnHide",function() finishScale(false) end)
+    f.Resize = resize
     f:RegisterEvent("UI_SCALE_CHANGED")
     f:RegisterEvent("DISPLAY_SIZE_CHANGED")
     f:SetScript("OnEvent",resize)
@@ -502,7 +575,7 @@ function UI.new(opts,db)
 
     f.theme = theme
     function f:SetTheme(id)
-        local known
+        local known = UI.instrumentTheme and UI.instrumentTheme.id==id
         for _,def in ipairs(UI.themes) do
             if def.id == id then known = true; break end
         end
@@ -528,7 +601,8 @@ function UI.new(opts,db)
         local tabY = drawer and 0 or tabTop
         top:SetShown(not drawer)
         progressRail:SetShown(not drawer)
-        divider:SetShown(not compact)
+        if gear then gear.tip = L("Settings") end
+        divider:SetShown(not compact and #titles>0)
         divider:SetPoint("TOPLEFT",0,-tabY-tabHeight)
         foot:SetShown(not compact)
         for i, b in ipairs(tabs) do
@@ -538,11 +612,11 @@ function UI.new(opts,db)
             b.caption:SetTextColor(unpack(i == tab and gold or dim))
             b.line:SetShown(i == tab)
         end
-        zoom:SetShown(tab == opts.settings)
+        zoom:SetShown(opts.sidebar~=nil or tab == opts.settings)
         caption:SetText(L("Scale"))
         showScale(preview or db.scalePercent)
 
-        return compact and 0 or tabY+tabHeight+2
+        return compact and 0 or tabY+(#titles>0 and tabHeight+2 or 0)
     end
     function f:SetDrawer(enabled)
         restore()
@@ -561,16 +635,39 @@ function UI.new(opts,db)
     end
     function f:IsClosing() return closing end
     f.Restore = restore
-    f.Slide = function(_,from,to,shifts) slideDrawer(from,to,shifts) end
+    f.Slide = function(_,from,to,shifts)
+        local pageHeight = shifts and f.viewport:GetHeight()
+        f.CancelListSlide = nil
+        slideDrawer(from,to,shifts)
+        if shifts then
+            local step = f:GetScript("OnUpdate")
+            local wrapper
+            wrapper = function(self,elapsed)
+                step(self,elapsed)
+                if self:GetScript("OnUpdate")~=wrapper then self.CancelListSlide = nil end
+            end
+            f:SetScript("OnUpdate",wrapper)
+            f.CancelListSlide = function()
+                f.CancelListSlide = nil
+                if f:GetScript("OnUpdate")~=wrapper then return end
+                restore()
+                f:SetHeight(to)
+                f.viewport:SetHeight(pageHeight)
+                for _,s in ipairs(shifts) do s.obj:SetPoint("TOPLEFT",0,-s.y) end
+            end
+        end
+    end
     f:SetScript("OnHide",function()
         stopMoving()
         restore()
         f:ResetSearch()
         if opts.hidden then opts.hidden() end
     end)
+    if opts.sidebar then navigation(f,ui,opts,tabTop) end
     UI.attachList(f,db)
     function f:ResetPosition()
-        if drawer then db.drawerAnchor,db.drawerX,db.drawerY,db.drawerDock = nil,nil,nil,nil
+        if opts.sidebar then db.anchor,db.x,db.y = "CENTER",0,0
+        elseif drawer then db.drawerAnchor,db.drawerX,db.drawerY,db.drawerDock = nil,nil,nil,nil
         else db.x, db.y, db.anchor = nil, nil, nil end
         position()
     end

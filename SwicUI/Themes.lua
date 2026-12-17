@@ -7,6 +7,7 @@ local media = UI.media
 local metrics = {
     sideWidth=52, sideHeight=218, crestHeight=70, sideLogo=32,
     sideDoneY=77, sideTotalY=106, sideCountH=26, sideRule=22, sideBottom=3,
+    sidebarWidth=192, settingsWidth=448, settingsHeight=578, settingsHeader=74, navHeight=36,
     width=384, windowHeaderHeight=88, drawerHeight=42, footerHeight=38,
     progress=2, frame=1, shadow=3, padding=16, formMargin=14, indent=12,
     headerHeight=24, subheaderHeight=22, rowHeight=42, rule=1, viewport=400,
@@ -92,6 +93,21 @@ landscape("DRUID","Druid","201B17","372B21","FFBE78","B9E395","FFDA8C","FFF5DD",
 landscape("alliance","Alliance","0E1B34","18315B","FFDC86","82E8CE","FFBE86","F4F6FF","B9D3EF","23",true)
 landscape("horde","Horde","211315","402225","FFC694","ACE5AA","FFB492","FFF2E5","E3BAAC","45",false)
 
+-- This instrument palette is resolved explicitly and is not a selector entry.
+local instrumentColors = {
+    gold=rgb("6FE3ED"), mint=rgb("80F5A6"), amber=rgb("FFC878"), white=rgb("E8F3EE"),
+    dim=rgb("9BB6AE"), edge=rgb("514D48"), night=rgb("080E0D"), field=rgb("17201D"),
+    rule=rgb("34443D"), shadow={0,0,0,.64}, hover={.46,.85,.70,.10},
+    needle=rgb("6FE3ED"), facet=rgb("E8F3EE"), shade={0,0,0,.35},
+    tint={1,1,1}, trim={0,0,0,0}, tick=rgb("80F5A6"),
+    badge=rgb("092318"), rim=rgb("40805C"),
+}
+local instrumentSizes = setmetatable({title=16,barTitle=13,name=13,subtitle=12,tab=12,
+    input=12,caption=12,detail=10,placeholder=11,footer=11},{__index=sizes})
+UI.instrumentTheme = {id="fms",name="Boeing FMS",colors=instrumentColors,
+    fonts={body=media.."IBMPlexMono.ttf",title=media.."IBMPlexMono.ttf",symbol=symbols},
+    metrics=metrics,sizes=instrumentSizes,disabledAlpha=.58,coords=single,ornament=""}
+
 -- Existing addons may still read the original unthemed constants.
 UI.colors = classic
 UI.width,UI.rowHeight,UI.headerHeight,UI.subheaderHeight =
@@ -102,6 +118,7 @@ function UI.resolveTheme(id,opts,out)
     for _,candidate in ipairs(presets) do
         if candidate.id == id then def = candidate; break end
     end
+    if id == UI.instrumentTheme.id then def = UI.instrumentTheme end
     out = out or {colors={}}
     -- Preserve each host's color references, including those in pooled rows.
     for role,color in pairs(def.colors) do
@@ -110,9 +127,12 @@ function UI.resolveTheme(id,opts,out)
         out.colors[role] = target
     end
     out.id,out.name,out.metrics = def.id,def.name,def.metrics
+    if opts.sidebar then
+        out.metrics = setmetatable({width=metrics.settingsWidth}, {__index=def.metrics})
+    end
     out.fonts,out.sizes,out.ornament = def.fonts,def.sizes,def.ornament
     out.coords,out.disabledAlpha = def.coords,def.disabledAlpha
-    out.background = def.background or opts.background
-    out.drawerBackground = def.drawerBackground or opts.drawerBackground or out.background
+    out.background = def ~= UI.instrumentTheme and (def.background or opts.background) or nil
+    out.drawerBackground = def ~= UI.instrumentTheme and (def.drawerBackground or opts.drawerBackground or out.background) or nil
     return out
 end

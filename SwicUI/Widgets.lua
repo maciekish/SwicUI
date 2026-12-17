@@ -3,7 +3,7 @@ function UI.widgets(opts,theme)
     theme = theme or UI.resolveTheme(nil,opts)
     local c, m = theme.colors, theme.metrics
     local white,field,edge = c.white,c.field,c.edge
-    local labels, plates, artLayers, ornaments = {}, {}, {}, {}
+    local labels, plates, artLayers, ornaments, instrumentPlates = {}, {}, {}, {}, {}
     local tip = UI.tooltip
     local L = opts.translate
     -- Keep the design sizes, not the rounded result of the previous zoom.
@@ -54,7 +54,38 @@ function UI.widgets(opts,theme)
         local t = place(parent:CreateTexture(nil,"ARTWORK"),x,y,w,h)
         artLayers[t] = kind
         paintArt(t,kind)
+        -- Flat instrument plates sit behind controls, including the narrow rail.
+        if kind ~= "takeoff" then
+            local pieces = {
+                {x+5,y,w-10,2,{.39,.37,.34}}, {x+8,y+2,w-16,1,{.12,.12,.11}},
+                {x+2,y+4,2,h-8,{.27,.26,.24}}, {x+w-4,y+4,2,h-8,{.27,.26,.24}},
+                {x+5,y+h-3,w-10,1,{.08,.08,.075}},
+            }
+            for _,p in ipairs(pieces) do
+                local plate = place(parent:CreateTexture(nil,"ARTWORK"),p[1],p[2],p[3],p[4])
+                plate:SetColorTexture(unpack(p[5]))
+                plate:SetShown(theme.id == "fms")
+                instrumentPlates[plate] = true
+            end
+        end
         return t
+    end
+
+    -- An inset/chrome outer edge follows resizing without adding a mouse target.
+    local function bezel(frame)
+        local function edge(point,relativePoint,dx,dy,thickness,horizontal,color)
+            local plate = frame:CreateTexture(nil,"OVERLAY")
+            plate:SetPoint(point,frame,point,dx,dy)
+            plate:SetPoint(relativePoint,frame,relativePoint,-dx,-dy)
+            if horizontal then plate:SetHeight(thickness) else plate:SetWidth(thickness) end
+            plate:SetColorTexture(unpack(color))
+            plate:SetShown(theme.id == "fms")
+            instrumentPlates[plate] = true
+        end
+        edge("TOPLEFT","TOPRIGHT",3,0,2,true,{.39,.37,.34})
+        edge("BOTTOMLEFT","BOTTOMRIGHT",3,0,2,true,{.12,.11,.10})
+        edge("TOPLEFT","BOTTOMLEFT",0,-3,2,false,{.31,.29,.27})
+        edge("TOPRIGHT","BOTTOMRIGHT",0,-3,2,false,{.20,.19,.17})
     end
 
     local function label(parent, x,y,w,h, size, color, align, text)
@@ -206,9 +237,10 @@ function UI.widgets(opts,theme)
         for plate,color in pairs(plates) do plate:SetColorTexture(unpack(color)) end
         for layer,kind in pairs(artLayers) do paintArt(layer,kind) end
         for glyph,i in pairs(ornaments) do glyph:SetText(theme.ornament:sub(i,i)) end
+        for plate in pairs(instrumentPlates) do plate:SetShown(theme.id == "fms") end
         resize()
     end
-    return {theme=theme, restyle=restyle, backdrop=backdrop, corners=corners, place=place, fill=fill, art=art, label=label, symbol=symbol, logo=logo,
+    return {theme=theme, restyle=restyle, backdrop=backdrop, corners=corners, bezel=bezel, place=place, fill=fill, art=art, label=label, symbol=symbol, logo=logo,
             button=button, input=input, minimap=minimapButton, resize=resize}
 end
 

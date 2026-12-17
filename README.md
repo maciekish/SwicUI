@@ -12,6 +12,23 @@ into `_forever_/Interface/AddOns`. The path must be `SwicUI/SwicUI.toc`, not a
 GitHub source folder. Restart the game after a first install and enable SwicUI
 alongside the addon that uses it.
 
+## Separate settings windows
+
+Pass `standalone=true` to replace the checklist tab strip with a gear button.
+For the companion window call `SwicUI.new` with its own ID, saved position,
+`enabled.drawer=false` and a `sidebar(key)` callback. Call
+`frame:Navigation(items, selectedKey)` with ordered `{key, name, divider}` entries
+and render the selected group, or all groups when the search query is nonempty.
+The settings frame stays the same size across pages. Use `scaleChanged(n)` and
+`host:Resize()` to share the scale, and call `SetTheme` on both frames.
+Return `preview=theme` in the row description for a live header sample.
+
+For checklist refreshes pass `shrinking=true` to `Render` when checks change
+in either direction. Keep stable, unique row and group keys. Retained rows
+move into place as removed rows fade and new rows appear. Pass a `completed`
+map keyed by row ID to distinguish completions from inapplicable checks. Do not set this
+flag for a new page, search results or an initial inventory load.
+
 ## Build an addon with SwicUI
 
 Declare the dependency in your addon's TOC. Do not embed a copy.

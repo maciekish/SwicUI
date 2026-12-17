@@ -36,8 +36,10 @@ function UI.attachList(f,db)
         thumb:SetColorTexture(unpack(gold))
     end
     local travel, grab = 0, 0
+    local cancelTransition
 
     local function scrollTo(value,layout)
+        if not layout and cancelTransition then cancelTransition() end
         offset = math.min(limit, math.max(0,value))
         viewport:SetVerticalScroll(offset)
         local bottom = offset+viewport:GetHeight()
@@ -207,13 +209,13 @@ function UI.attachList(f,db)
 
         local active = r.info.tip or r.waypoint.tip or r.action.tip
         local width = m.valueWidth
-        if active then
+        if active or opts.standalone then
             width = math.min(width,math.max(46,math.ceil(r.value:GetUnboundedStringWidth())+4))
         end
         local x = W-m.padding-1-width
         r.value:SetPoint("TOPLEFT",x,0)
         r.value:SetWidth(width)
-        if not active then return end
+        if not active and not opts.standalone then return end
         x = position(r.info,x-3)
         x = position(r.action,x)
         x = position(r.waypoint,x)
@@ -257,6 +259,33 @@ function UI.attachList(f,db)
         r.icon:SetShown(not icon)
     end
 
+    -- Restore the active theme when a pooled preview becomes a normal row.
+    local function sample(r,def)
+        if not def and not r.sample then return end
+        if def and not r.sample then
+            r.sample = place(r:CreateTexture(nil,"BACKGROUND"),0,1,W-m.gutter,H-2)
+            r.selection = fill(r,0,1,m.progress,H-2,mint,"ARTWORK")
+        end
+        r.sample:SetShown(def~=nil)
+        r.selection:SetShown(def~=nil and r.data.on)
+        local style = def or f.theme
+        local face = def and style.fonts.title or style.fonts.name or style.fonts.body
+        local size = def and style.sizes.barTitle or style.sizes.name
+        r.name:SetFont(face,PixelUtil.GetNearestPixelSize(size,r:GetEffectiveScale(),1),"")
+        r.detail:SetTextColor(unpack(style.colors.dim))
+        if not def then return end
+        local path = def.drawerBackground or def.background
+        if def.id=="default" then path = opts.drawerBackground or opts.background end
+        if path then
+            r.sample:SetTexture(path)
+            r.sample:SetTexCoord(unpack(def.coords.drawer))
+        else
+            r.sample:SetColorTexture(unpack(def.colors.night))
+        end
+        r.selection:SetColorTexture(unpack(def.colors.mint))
+        r.name:SetTextColor(unpack(def.colors.gold))
+        r.icon:SetTextColor(unpack(def.colors.mint))
+    end
     local function paint(r, row, y, nested)
         r.data, r.title, r.tip = row, row.label, row.tip
         r:ClearAllPoints()
@@ -287,9 +316,11 @@ function UI.attachList(f,db)
         r.name:SetText(view.name or row.label)
         r.name:SetTextColor(unpack(view.muted and dim or white))
         r.detail:SetText(sub)
+        sample(r,view.preview)
         local room = actions(r,view,row.on ~= false and not edit and not remove)
-        r.name:SetWidth((room or (view.wide and 244 or 204))-indent)
-        r.detail:SetWidth(math.min(room or math.huge,view.detailWidth or room or 204)-indent)
+        local textRoom = W-(view.wide and 140 or 180)
+        r.name:SetWidth((room or textRoom)-indent)
+        r.detail:SetWidth(math.min(room or math.huge,view.detailWidth or room or W-180)-indent)
         if view.swatch and not r.chips then
             r.chips = {}
             for i=1,3 do
@@ -307,6 +338,69 @@ function UI.attachList(f,db)
         r.editable = edit
         r.modify:SetShown(edit)
         r.remove:SetShown(not not remove)
+    end
+    -- Completion snapshots are separate from the reusable live row pool. They
+    -- never accept input and can overlap a subsequent, rapid completion.
+    local ghosts, ghostPool, incoming = {}, {}, {}
+    local function incomingMouse(o,enabled)
+        o:EnableMouse(enabled)
+        if o.modify then
+            o.modify:EnableMouse(enabled); o.remove:EnableMouse(enabled)
+            o.info:EnableMouse(enabled); o.waypoint:EnableMouse(enabled); o.action:EnableMouse(enabled)
+        end
+    end
+    local function clearGhosts()
+        viewport:SetScript("OnUpdate",nil)
+        for _,g in ipairs(ghosts) do g.row:Hide() end
+        for _,o in ipairs(incoming) do o:SetAlpha(1); incomingMouse(o,true) end
+        ghosts, incoming = {}, {}
+    end
+    local function ghostStep(_,elapsed)
+        for i=#ghosts,1,-1 do
+            local g = ghosts[i]
+            g.t = math.min(1,g.t+elapsed/.2)
+            local left = (1-g.t)^5
+            g.row:SetAlpha(g.alpha*left)
+            g.row:SetPoint("TOPLEFT",12*(1-left),-g.y)
+            if g.t==1 then g.row:Hide(); table.remove(ghosts,i) end
+        end
+        for i=#incoming,1,-1 do
+            local o = incoming[i]
+            local t = math.min(1,math.sqrt(o:GetAlpha())+elapsed/.2)
+            o:SetAlpha(t*t)
+            if o:GetAlpha()==1 then incomingMouse(o,true); table.remove(incoming,i) end
+        end
+        if #ghosts==0 and #incoming==0 then viewport:SetScript("OnUpdate",nil) end
+    end
+    cancelTransition = function()
+        clearGhosts()
+        if f.CancelListSlide then f:CancelListSlide() end
+    end
+    f:HookScript("OnHide",cancelTransition)
+    local function snapshotRow(r,y,nested,completed)
+        local copy
+        for _,candidate in ipairs(ghostPool) do
+            if not candidate:IsShown() then copy=candidate; break end
+        end
+        if not copy then
+            copy = makeRow()
+            copy:SetFrameLevel(content:GetFrameLevel()+10)
+            copy:EnableMouse(false)
+            copy.modify:EnableMouse(false); copy.remove:EnableMouse(false)
+            copy.info:EnableMouse(false); copy.waypoint:EnableMouse(false); copy.action:EnableMouse(false)
+            ghostPool[#ghostPool+1] = copy
+        end
+        paint(copy,r.data,y,nested)
+        copy.data = nil
+        copy:SetAlpha(1)
+        if completed and not completed[r.data.key] then return copy end
+        if copy.picture and copy.picture:IsShown() then
+            copy.rim:Show(); copy.disk:Show(); copy.tick:Show()
+        else
+            copy.icon:SetText("C")
+            copy.icon:SetTextColor(unpack(mint))
+        end
+        return copy
     end
     local headers = {}
     local folds = {}
@@ -330,36 +424,91 @@ function UI.attachList(f,db)
         return b
     end
 
+    local ghostHeaders = {}
+    local function snapshotHeader(h,y)
+        local copy
+        for _,candidate in ipairs(ghostHeaders) do
+            if not candidate:IsShown() and candidate:GetHeight()==h:GetHeight() then copy=candidate; break end
+        end
+        if not copy then
+            copy = makeHeader(h:GetHeight()==SUBHEADER)
+            copy:SetFrameLevel(content:GetFrameLevel()+10)
+            copy:EnableMouse(false)
+            ghostHeaders[#ghostHeaders+1] = copy
+        end
+        copy.titleText:SetText(h.titleText:GetText())
+        copy.mark:SetText(h.mark:GetText())
+        copy:SetPoint("TOPLEFT",0,-y)
+        copy:SetAlpha(1)
+        copy:Show()
+        return copy
+    end
+
     function f:Render(groups,view)
         if not motion then
             motion = UI.foldMotion(f,content,rows,headers,makeRow,paint,makeHeader)
             f:HookScript("OnHide",motion.finish)
         end
         motion.finish()
+        local fading = {}
+        for _,o in ipairs(incoming) do fading[o] = o:GetAlpha(); o:SetAlpha(1); incomingMouse(o,true) end
+        incoming = {}
+        if not view.shrinking then clearGhosts() end
         local compact, shrinking, start = view.compact, view.shrinking, view.start
         folds = query ~= "" and searchFolds or view.folds or folds
         if query ~= "" then groups = UI.search(groups,query,L) end
         local y, used = 0, 0
         local oldHeight = f:GetHeight()
-        local previous, shifts
+        local previousRows, previousHeaders, shifts, snapshots
         if shrinking then
-            previous,shifts = {},{}
+            previousRows,previousHeaders,shifts,snapshots = {},{},{},{}
             for _,r in ipairs(rows) do
-                if r:IsShown() and r.data.key then previous[r.data.key] = -select(5,r:GetPoint()) end
+                if r:IsShown() and r.data and r.data.key then
+                    local ry = -select(5,r:GetPoint())
+                    previousRows[r.data.key] = ry
+                    if ry+H>offset and ry<offset+viewport:GetHeight() then
+                        local h = headers[r.groupKey]
+                        snapshots[#snapshots+1] = {row=snapshotRow(r,ry,h and h:GetHeight()==SUBHEADER,view.completed),
+                            key=r.data.key, group=r.groupKey, y=ry, t=0, alpha=fading[r] or 1}
+                    end
+                end
             end
             for key,h in pairs(headers) do
-                if h:IsShown() then previous[key] = -select(5,h:GetPoint()) end
+                if h:IsShown() then
+                    local hy = -select(5,h:GetPoint())
+                    previousHeaders[key] = hy
+                    if hy+h:GetHeight()>offset and hy<offset+viewport:GetHeight() then
+                        snapshots[#snapshots+1] = {row=snapshotHeader(h,hy),group=key,y=hy,t=0,alpha=fading[h] or 1}
+                    end
+                end
             end
         end
-        local function shift(obj,key)
-            if not previous or not previous[key] or previous[key] <= y then return end
+        local function shift(obj,key,previous)
+            if not previous or not previous[key] or previous[key] == y then return end
             shifts[#shifts+1] = {obj=obj,y=y,delta=previous[key]-y}
             obj:SetPoint("TOPLEFT",0,-previous[key])
         end
         for _, r in ipairs(rows) do r:Hide() end
         for _, h in pairs(headers) do h:Hide() end
+        local present, presentHeaders = {}, {}
+        local function appear(obj,key,previous,isHeader)
+            if shrinking and key and not previous[key] then
+                local alpha = 0
+                for _,g in ipairs(ghosts) do
+                    if (not isHeader and g.key and g.key==key) or (isHeader and not g.key and g.group==key) then
+                        alpha = g.row:GetAlpha(); break
+                    end
+                end
+                obj:SetAlpha(alpha)
+                incomingMouse(obj,false)
+                incoming[#incoming+1] = obj
+            else
+                obj:SetAlpha(1)
+            end
+        end
         local function showGroup(group, nested)
             local key = group.key
+            presentHeaders[key] = true
             local expanded = view.flat or not folds[key]
             if not view.flat then
                 headers[key] = headers[key] or makeHeader(nested)
@@ -367,7 +516,8 @@ function UI.attachList(f,db)
                 b.section = key
                 b:ClearAllPoints()
                 b:SetPoint("TOPLEFT",0,-y)
-                shift(b,key)
+                shift(b,key,previousHeaders)
+                appear(b,key,previousHeaders,true)
                 b.titleText:SetText(L(group.name))
                 b.mark:SetText(expanded and "D" or "V")
                 b:Show()
@@ -379,6 +529,7 @@ function UI.attachList(f,db)
                 return
             end
             for _,row in ipairs(group.rows) do
+                if row.key then present[row.key] = true end
                 used = used+1
                 rows[used] = rows[used] or makeRow()
                 rows[used].groupKey = key
@@ -386,7 +537,8 @@ function UI.attachList(f,db)
                     offset = y - (nested and SUBHEADER or HEADER)
                 end
                 paint(rows[used],row,y,nested)
-                shift(rows[used],row.key)
+                shift(rows[used],row.key,previousRows)
+                appear(rows[used],row.key,previousRows,false)
                 y = y+H
             end
         end
@@ -400,7 +552,7 @@ function UI.attachList(f,db)
         local bottom = compact and 0 or m.footerHeight
         local room = db.enabled.drawer ~= false and f.bar.room or UIParent:GetHeight()/f:GetScale()-20
         local available = room-start-bottom-12
-        local page = math.max(48,math.min(m.viewport,available))
+        local page = opts.sidebar and m.settingsHeight-start-bottom or math.max(48,math.min(m.viewport,available))
         -- Prefer a complete last row over a cut-off badge or a stranded
         -- header. Never take space that isn't available on screen.
         if view.wholeRows and y>page then
@@ -419,19 +571,37 @@ function UI.attachList(f,db)
         track:SetPoint("TOPLEFT",W-m.track,-start-m.scrollInset)
         track:SetRoundLayoutToNearestPixel(true)
         motion.layout = function(total,scroll)
-            local height = math.min(total,page)
+            local height = opts.sidebar and page or math.min(total,page)
             f:SetPageHeight(start+height+bottom)
             viewport:SetSize(W-m.gutter,height)
             content:SetHeight(total)
             limit = math.max(0,total-height)
             track:SetSize(m.track,height-2*m.scrollInset)
             track:SetShown(limit > 0)
-            thumb:SetHeight(math.max(m.minThumb,(height-2*m.scrollInset)*height/total))
+            thumb:SetHeight(math.max(m.minThumb,(height-2*m.scrollInset)*height/math.max(height,total)))
             travel = height-2*m.scrollInset-thumb:GetHeight()
             scrollTo(scroll or offset,true)
         end
         motion.layout(y)
         if f.inline then f.inline:Sync() end
-        if shrinking then f:Slide(oldHeight,f:GetHeight(),shifts) end
+        if shrinking then
+            for i=#ghosts,1,-1 do
+                local g = ghosts[i]
+                if (g.key and present[g.key]) or (not g.key and presentHeaders[g.group]) then
+                    g.row:Hide(); table.remove(ghosts,i)
+                end
+            end
+            for _,g in ipairs(snapshots) do
+                local retained = g.key and present[g.key]
+                    or not g.key and presentHeaders[g.group]
+                if retained then g.row:Hide() else
+                    g.row:SetAlpha(g.alpha)
+                    ghosts[#ghosts+1] = g
+                end
+            end
+            if #ghosts>0 or #incoming>0 then viewport:SetScript("OnUpdate",ghostStep)
+            else viewport:SetScript("OnUpdate",nil) end
+            f:Slide(oldHeight,f:GetHeight(),shifts)
+        end
     end
 end
