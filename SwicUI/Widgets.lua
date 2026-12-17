@@ -1,4 +1,94 @@
 local _, UI = ...
+
+-- The menu compositor forbids SetFont on pooled strings. Share immutable
+-- font objects by face and rounded size.
+local menuFonts = {}
+local function menuFont(face,size)
+    local name = "SwicUIMenu"..face:match("(%w+)%.ttf$")..size
+    if not menuFonts[name] then
+        local font = CreateFont(name)
+        font:SetFont(face,size,"")
+        menuFonts[name] = font
+    end
+    return menuFonts[name]
+end
+
+local function contextMenu(theme,owner,generate)
+    local c = theme.colors
+    -- AnchorRegionToCursor uses UIParent units. Scale the contents, never
+    -- the native menu frame, or the cursor and screen edges won't line up.
+    local zoom = owner:GetEffectiveScale()/UIParent:GetEffectiveScale()
+    local size = math.floor(theme.sizes.name*zoom+.5)
+    local height = math.floor(theme.metrics.headerHeight*zoom+.5)
+    local style = {}
+    function style:GetInset() return {left=6,right=6,top=6,bottom=6} end
+    function style:GetChildExtentPadding() return {width=0,height=0} end
+    function style:Generate()
+        local rim = self:AttachTexture()
+        rim:SetDrawLayer("BACKGROUND",-1)
+        rim:SetColorTexture(unpack(theme.artistic and c.gold or c.edge))
+        rim:SetAllPoints()
+        local panel = self:AttachTexture()
+        panel:SetDrawLayer("BACKGROUND",0)
+        panel:SetColorTexture(unpack(c.night))
+        panel:SetPoint("TOPLEFT",1,-1)
+        panel:SetPoint("BOTTOMRIGHT",-1,1)
+        if theme.artistic then
+            for i,point in ipairs({"TOPLEFT","TOPRIGHT","BOTTOMLEFT","BOTTOMRIGHT"}) do
+                local corner = self:AttachTexture()
+                local x,y = (i-1)%2,i>2 and 1 or 0
+                corner:SetTexture(UI.media.."Ornaments\\"..theme.artistic)
+                corner:SetTexCoord(x,1-x,y,1-y)
+                corner:SetPoint(point,x*8-4,4-y*8)
+                corner:SetSize(16,16)
+            end
+        end
+    end
+    local function paint(frame,entry)
+        local label,text = frame.fontString,MenuUtil.GetElementText(entry)
+        local face = theme.fonts.body
+        if frame.highlight then
+            frame.highlight:SetBlendMode("BLEND")
+            frame.highlight:SetColorTexture(unpack(c.hover))
+            if frame.arrow then
+                frame.arrow:Hide()
+                local chevron = frame:AttachFontString()
+                chevron:SetFontObject(menuFont(theme.fonts.symbol,size))
+                chevron:SetTextColor(unpack(c.gold))
+                chevron:SetJustifyH("CENTER")
+                chevron:SetPoint("RIGHT",-2,0)
+                chevron:SetSize(height,height)
+                chevron:SetText("V")
+            end
+        else
+            if not theme.housing and not text:find("[\128-\255]") then
+                face = theme.fonts.group or theme.fonts.title
+            end
+            local rule = frame:AttachTexture()
+            rule:SetColorTexture(unpack(c.edge))
+            rule:SetPoint("BOTTOMLEFT",6,0)
+            rule:SetPoint("BOTTOMRIGHT",-6,0)
+            rule:SetHeight(1)
+        end
+        label:SetFontObject(menuFont(face,size))
+        label:SetTextColor(unpack(frame.highlight and c.white or c.gold))
+        label:SetHeight(height)
+        label:SetTextToFit(text)
+        label:SetPoint("LEFT",6,0)
+        return math.ceil(label:GetUnboundedStringWidth())+14+(frame.arrow and height or 0),height
+    end
+    local function decorate(entry) entry:AddInitializer(paint) end
+    -- Forever snapshots menuMixin before population, including for
+    -- submenus. Restore it before running any host code on the owner.
+    local previous = owner.menuMixin
+    owner.menuMixin = style
+    return MenuUtil.CreateContextMenu(owner,function(anchor,root)
+        owner.menuMixin = previous
+        generate(anchor,root)
+        MenuUtil.TraverseMenu(root,decorate)
+    end)
+end
+
 function UI.widgets(opts,theme)
     theme = theme or UI.resolveTheme(nil,opts)
     local c, m = theme.colors, theme.metrics
@@ -240,7 +330,8 @@ function UI.widgets(opts,theme)
         resize()
     end
     return {theme=theme, parts=parts, readout=readout, restyle=restyle, backdrop=backdrop, corners=corners, bezel=bezel, place=place, fill=fill, art=art, label=label, symbol=symbol, logo=logo,
-            button=button, input=input, minimap=minimapButton, resize=resize}
+            button=button, input=input, minimap=minimapButton, resize=resize,
+            contextMenu=function(owner,generate) return contextMenu(theme,owner,generate) end}
 end
 
 -- The host owns input validation and persistence. A focused item box can
