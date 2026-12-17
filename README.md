@@ -108,6 +108,12 @@ end)
   `complete=true` from `describe(row)` to overlay a green tick. Omit the
   texture for the normal symbol. Pass `wholeRows=true` to Render to avoid
   a half-visible badge at the initial scroll position. No item art is bundled in SwicUI.
+- **Context actions.** Return an optional `iconTip` to enable `iconClick(row,button)`
+  on a right-click on the leading icon. Left-click keeps the ordinary row action.
+  Use `tickColor` to override the completion tick and pass that color instead of
+  `true` in the corresponding `completed[key]` for a fading row. With a
+  `progressClick(button)` callback, pass `progressTip` in the progress state to
+  make the drawer count or window subtitle clickable. Omit the tip to disable it.
 - **Row controls.** On read-only values, `describe(row)` can return an
   `infoTip` for a circled i, a `waypointTip` for a navigation arrow and an
   `actionTip` with an `actionIcon` of `"sell"`, `"stash"`, `"buy"`, `"repair"`

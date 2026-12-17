@@ -80,6 +80,10 @@ local function drawerBar(ui,opts,db,layout,toggleDrawer)
     local total = label(rail,0,m.sideTotalY,sw,m.sideCountH,"railTotal",c.dim,"CENTER")
     local rule = fill(rail,(sw-m.sideRule)/2,m.sideTotalY-2,m.sideRule,1,c.gold,"ARTWORK")
     local vertical = fill(rail,0,0,m.progress,sh,c.mint,"OVERLAY")
+    if opts.progressClick then
+        bar.progressButton = button(bar,0,0,91,B,opts.progressClick)
+        bar.progressButton:Hide()
+    end
     local spin
     local settings = button(bar,gearX,0,B,B,function()
         spin()
@@ -130,6 +134,10 @@ local function drawerBar(ui,opts,db,layout,toggleDrawer)
         local n = state.total-state.missing
         local separator = state.total >= 100 and "/" or " / "
         count:SetText(state.loading and "…" or state.total > 0 and n..separator..state.total or "")
+        if self.progressButton then
+            self.progressButton.tip = state.progressTip
+            self.progressButton:SetShown(state.progressTip~=nil)
+        end
         self.complete = n > 0 and n == state.total
         self:RefreshTheme()
         done:SetText(state.loading and "…" or tostring(n))
@@ -141,8 +149,9 @@ local function drawerBar(ui,opts,db,layout,toggleDrawer)
     function bar:RefreshTheme()
         if self.side then sky:Hide() end
         if ui.theme.housing then ui.readout(count,"readout",count:GetText() or "") end
-        count:SetTextColor(unpack(self.complete and c.mint or c.white))
-        done:SetTextColor(unpack(self.complete and c.mint or c.white))
+        local tint = self.progressButton and self.progressButton.tip and c.gold or self.complete and c.mint or c.white
+        count:SetTextColor(unpack(tint))
+        done:SetTextColor(unpack(tint))
     end
     function bar:Place()
         local scale = db.scalePercent/100
@@ -173,6 +182,16 @@ local function drawerBar(ui,opts,db,layout,toggleDrawer)
         brand:SetShown(not side)
         count:SetShown(not side)
         rail:SetShown(side)
+        if self.progressButton then
+            local b = self.progressButton
+            b:ClearAllPoints()
+            if side then
+                b:SetPoint("TOPLEFT",inset,-inset-m.sideDoneY)
+                b:SetSize(sw,m.sideTotalY-m.sideDoneY+m.sideCountH)
+            else
+                b:SetAllPoints(count)
+            end
+        end
         if side then
             settings:SetPoint("TOPLEFT",inset+(sw-B)/2,2*B+m.sideBottom-sh-inset)
             toggle:SetPoint("TOPLEFT",inset+(sw-B)/2,B+m.sideBottom-sh-inset)
@@ -406,6 +425,10 @@ function UI.new(opts,db)
     ui.logo(logo,m.logoInset,math.floor((H-m.logo)/2)-1,m.logo)
     local title = label(top,m.titleInset,H/2-26,W-m.titleInset-96,26,"title",gold,"LEFT",opts.brand)
     local subtitle = label(top,m.titleInset,H/2+2,W-m.titleInset-94,20,"subtitle",white)
+    if opts.progressClick then
+        f.progressButton = button(top,0,0,1,20,opts.progressClick)
+        f.progressButton:Hide()
+    end
     local close = button(top,W-m.closeButton-6,5,m.closeButton,m.closeButton,function() f:Hide() end)
     ui.bezel(close,"button")
     symbol(close,"X",4,4,m.closeButton-8,m.closeButton-8,"close",white)
@@ -722,6 +745,12 @@ function UI.new(opts,db)
         if theme.frame then fitCase() end
         close.tip = opts.closeTip and L(opts.closeTip)
         ui.readout(subtitle,"small",text or "")
+        if self.progressButton then
+            local b = self.progressButton
+            b:ClearAllPoints()
+            b:SetPoint(theme.housing and "CENTER" or "LEFT",subtitle)
+            b:SetSize(math.min(subtitle:GetWidth(),subtitle:GetUnboundedStringWidth()+6),20)
+        end
         local tabY = drawer and 0 or tabTop
         top:SetShown(not drawer)
         progressRail:SetShown(not drawer and not theme.housing)
@@ -755,6 +784,11 @@ function UI.new(opts,db)
     function f:SetProgress(state,expanded)
         bar:SetShown(drawer)
         if drawer then bar:Update(state,expanded) end
+        if self.progressButton then
+            self.progressButton.tip = state.progressTip
+            self.progressButton:SetShown(not drawer and state.progressTip~=nil)
+            subtitle:SetTextColor(unpack(state.progressTip and gold or white))
+        end
         progress:SetShown(not drawer and not theme.housing and state.total > state.missing)
         progress:SetWidth(math.max(1,W*(state.total-state.missing)/math.max(1,state.total)))
     end

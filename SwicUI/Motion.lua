@@ -31,7 +31,7 @@ function UI.foldMotion(f,content,rows,headers,makeRow,paint,makeHeader)
             if y and y>=top and y<bottom then
                 nr = nr+1
                 if not copies[nr] then
-                    local copy = makeRow()
+                    local copy = makeRow(true)
                     copy:SetParent(clip)
                     copy:EnableMouse(false)
                     copy.modify:EnableMouse(false)

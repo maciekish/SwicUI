@@ -186,12 +186,26 @@ function UI.attachList(f,db)
         if GameTooltip:GetOwner() == self then GameTooltip:Hide() end
         callback(r.data)
     end
-    local function makeRow()
+    local function iconClick(self,key)
+        local row = self:GetParent()
+        if not row.data or not self:IsVisible() then return end
+        if GameTooltip:GetOwner()==self then GameTooltip:Hide() end
+        if key=="RightButton" then
+            opts.iconClick(row.data,self)
+        elseif key=="LeftButton" and opts.click then
+            opts.click(row.data,row.groupKey)
+        end
+    end
+    local function makeRow(passive)
         local r = button(content,0,0,W-m.gutter,H,function(self)
             if opts.click then opts.click(self.data,self.groupKey) end
         end)
         r.separator = fill(r,m.padding,H-1,W-2*m.padding,1,c.rule)
         r.icon = symbol(r,"C",m.rowIcon,9,m.rowIconSize,m.rowIconSize,"status",white)
+        if opts.iconClick and not passive then
+            r.iconButton = button(r,0,0,m.rowIconSize,m.rowIconSize,iconClick)
+            r.iconButton:RegisterForClicks("LeftButtonUp","RightButtonUp")
+        end
         r.name = label(r,m.rowText,3,218,20,"name",white)
         r.detail = label(r,m.rowText,22,220,15,"detail",dim)
         r.value = label(r,W-m.padding-m.valueWidth-1,0,m.valueWidth,H,"value",white,"RIGHT")
@@ -205,9 +219,9 @@ function UI.attachList(f,db)
         r.waypoint.icon = symbol(r.waypoint,"W",2,6,18,18,"action",dim)
         r.action.icon = symbol(r.action,"",2,6,18,18,"action",dim)
         r:SetScript("OnHide",function(self)
-            if not self.info.tip and not self.waypoint.tip and not self.action.tip then return end
+            if not self.iconButton and not self.info.tip and not self.waypoint.tip and not self.action.tip then return end
             local owner = GameTooltip:GetOwner()
-            if owner == self or owner == self.info or owner == self.waypoint or owner == self.action then
+            if owner == self or (self.iconButton and owner == self.iconButton) or owner == self.info or owner == self.waypoint or owner == self.action then
                 GameTooltip:Hide()
             end
         end)
@@ -277,6 +291,11 @@ function UI.attachList(f,db)
 
         local active = r.info.tip or r.waypoint.tip or r.action.tip
         local width = m.valueWidth
+        -- The wider instrument face can use an empty action slot for a
+        -- translated count on a completed task.
+        if f.theme.housing and opts.standalone and not active and view.complete then
+            width = width+r.action:GetWidth()
+        end
         if active or opts.standalone then
             width = math.min(width,math.max(46,math.ceil(r.value:GetUnboundedStringWidth())+4))
         end
@@ -296,6 +315,10 @@ function UI.attachList(f,db)
         local icon, side = view.texture,m.rowIconSize
         if f.theme.housing and opts.standalone then icon = nil end
         local x,y = m.rowIcon+indent,(H-side)/2
+        if r.iconButton then
+            r.iconButton:SetPoint("TOPLEFT",x,-y)
+            configure(r.iconButton,r.title,view.iconTip)
+        end
         if icon and not r.picture then
             local border,crop = m.pictureBorder,m.imageCrop
             r.pictureBorder = fill(r,x,y,side,side,edge,"BORDER")
@@ -323,6 +346,7 @@ function UI.attachList(f,db)
             local done = icon and view.complete or false
             r.rim:SetShown(done)
             r.disk:SetShown(done)
+            r.tick:SetTextColor(unpack(view.tickColor or c.tick))
             r.tick:SetShown(done)
         end
         r.icon:SetShown(not icon)
@@ -472,6 +496,7 @@ function UI.attachList(f,db)
     local function incomingMouse(o,enabled)
         o:EnableMouse(enabled)
         if o.modify then
+            if o.iconButton then o.iconButton:EnableMouse(enabled) end
             o.modify:EnableMouse(enabled); o.remove:EnableMouse(enabled)
             o.info:EnableMouse(enabled); o.waypoint:EnableMouse(enabled); o.action:EnableMouse(enabled)
         end
@@ -510,7 +535,7 @@ function UI.attachList(f,db)
             if not candidate:IsShown() then copy=candidate; break end
         end
         if not copy then
-            copy = makeRow()
+            copy = makeRow(true)
             copy:SetFrameLevel(content:GetFrameLevel()+10)
             copy:EnableMouse(false)
             copy.modify:EnableMouse(false); copy.remove:EnableMouse(false)
@@ -521,11 +546,14 @@ function UI.attachList(f,db)
         copy.data = nil
         copy:SetAlpha(1)
         if completed and not completed[r.data.key] then return copy end
+        local tint = completed and completed[r.data.key]
+        if type(tint)~="table" then tint=nil end
         if copy.picture and copy.picture:IsShown() then
+            copy.tick:SetTextColor(unpack(tint or c.tick))
             copy.rim:Show(); copy.disk:Show(); copy.tick:Show()
         else
             copy.icon:SetText("C")
-            copy.icon:SetTextColor(unpack(mint))
+            copy.icon:SetTextColor(unpack(tint or mint))
         end
         return copy
     end

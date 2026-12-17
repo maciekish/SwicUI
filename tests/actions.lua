@@ -297,3 +297,68 @@ local before=bindings
 f:Render({{key="tasks",name="Tasks",rows={many[1]}}},{start=0,compact=true,shrinking=true})
 assert(bindings==before,"animation snapshots cannot become active targets")
 print("PASS: row action layout, tooltip ownership, click isolation, reuse and folds")
+
+-- Only the leading icon owns a context click. Animated copies are inert.
+local menu, selected
+local function onIcon(item,owner) menu = {item,owner} end
+local function onCount(owner) selected = owner end
+local db={enabled={drawer=true}}
+local host=UI.new({id="IconActions",standalone=true,tabs={"Tasks","Settings"},select=function() end,open=function() end,
+    redraw=function() end,click=function(item) clicked=item end,iconClick=onIcon,progressClick=onCount},db)
+local gold={1,.83,.28}
+local task={key="test",label="Task",texture=245,iconTip="Options"}
+local function render(item)
+    host:Render({{key="Tasks",name="Tasks",rows={item}}},{start=0,compact=true})
+end
+render(task);host:Show()
+local lead=wow.find(function(o) return o.data==task end)
+local b=assert(lead.iconButton,"missing left icon target")
+assert(b:IsVisible() and b:GetRight()<lead.name:GetLeft())
+b:Fire("OnEnter")
+assert(GameTooltip:GetOwner()==b and GameTooltip.line=="Options")
+clicked=nil
+b:Click("RightButton")
+assert(menu[1]==task and menu[2]==b and not clicked and not GameTooltip:IsShown())
+b:Click("LeftButton");assert(clicked==task)
+menu=nil
+local plainTask={key="other",label="Other",texture=123,complete=true}
+render(plainTask); assert(not b:IsVisible())
+b:Click("RightButton"); assert(not menu)
+task.complete,task.tickColor=true,gold
+render(task)
+assert(lead.tick:IsVisible() and lead.tick:GetTextColor()==gold[1])
+render(plainTask)
+assert(lead.tick:GetTextColor()==host.theme.colors.tick[1],"pooled badge tint")
+task.complete,task.tickColor=false,nil
+render(task)
+host:Render({},{start=0,compact=true,shrinking=true,completed={test=gold}})
+local ghost=wow.find(function(o) return o.tick and o:GetParent()==lead:GetParent() and o~=lead and o.tick:IsVisible() and not o.data end)
+assert(not ghost.iconButton and ghost.tick:GetTextColor()==gold[1])
+local state={total=3,missing=1,progressTip="Review"}
+host:SetProgress(state,true)
+assert(host.bar.progressButton:IsVisible() and not host.progressButton:IsVisible())
+host.bar.progressButton:Click()
+assert(selected==host.bar.progressButton and selected.tip=="Review")
+host:SetDrawer(false)
+host:Layout(1,false,"Remaining: 1")
+host:SetProgress(state,true)
+assert(host.progressButton:IsVisible() and not host.bar.progressButton:IsVisible())
+host.progressButton:Click();assert(selected==host.progressButton)
+state.progressTip=nil
+host:SetProgress(state,true);assert(not selected:IsVisible())
+assert(not f.progressButton and not f.bar.progressButton)
+host:SetTheme("fms")
+host:Layout(1,false,"Remaining: 1")
+state.progressTip="Review"
+host:SetProgress(state,true)
+local status=wow.find(function(o) return o.text=="Remaining: 1" and o:GetParent()==host.progressButton:GetParent() end)
+assert(math.abs(status:GetCenter()-host.progressButton:GetCenter())<.01,"center progress on instrument subtitle")
+host:SetDrawer(true)
+host:SetProgress(state,true)
+for _,edge in ipairs({"BOTTOM","TOP"}) do
+    db.drawerAnchor,db.drawerDock,db.drawerY=edge,edge,0
+    host.bar:Place()
+    local count=wow.find(function(o) return o.text=="2 / 3" and o:GetParent()==host.bar end)
+    assert(math.abs(count:GetTop()-host.bar.progressButton:GetTop())<.01,"undo must follow count after docking")
+end
+print("PASS: isolated icon context actions, completion colors and header actions")

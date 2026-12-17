@@ -133,7 +133,7 @@ function UI.widgets(opts,theme)
 
     local function button(parent, x,y,w,h, click)
         local b = place(CreateFrame("Button", nil, parent), x,y,w,h)
-        fill(b,0,0,w,h,c.hover,"HIGHLIGHT")
+        fill(b,0,0,w,h,c.hover,"HIGHLIGHT"):SetAllPoints(b)
         b:SetScript("OnClick", click)
         b:SetScript("OnEnter", function(self)
             if not self.tip then return end
