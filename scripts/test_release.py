@@ -88,8 +88,8 @@ class ReleaseTests(unittest.TestCase):
                 self.assertEqual(archive.read("Demo/Main.lua"), b"-- committed")
             Path("Demo/Main.lua").write_text("-- committed")
 
-    def test_restrict_vector_and_audio_assets(self):
-        for name, valid, invalid in (("SwicUI", "Ornaments/DRUID_edge.svg", "Script.svg"),
+    def test_restrict_border_and_audio_assets(self):
+        for name, valid, invalid in (("SwicUI", "Ornaments/DRUID_edge.tga", "Ornaments/DRUID_edge.svg"),
                                       ("SwicPreflight", "Classic.ogg", "Other.ogg")):
             folder = Path(name) / "Media"
             (folder / "Ornaments").mkdir(parents=True)

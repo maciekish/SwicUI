@@ -349,7 +349,7 @@ function UI.attachList(f,db)
             r.art.name = label(r.art,0,0,half,height,"barTitle",gold,"CENTER")
             if UI.ornaments then
                 r.clean.ornaments = UI.ornaments(r.clean,"cell")
-                r.art.ornaments = UI.ornaments(r.art,"cell",opts)
+                r.art.ornaments = UI.ornaments(r.art,"cell")
             end
         end
         if r.clean then

@@ -681,20 +681,17 @@ function UI.new(opts,db)
 
 
     f.theme = theme
+    -- Compatibility with hosts that still offer the experimental switch.
+    -- A successful SVG load did not guarantee a correctly drawn border.
     function f:VectorStatus()
-        local svg,total = 0,0
+        local total = 0
         for part in pairs(ui.parts) do
-            if part:IsVisible() then
-                total=total+1
-                if part.hasVector then svg=svg+1 end
-            end
+            if part:IsVisible() then total=total+1 end
         end
-        return svg,total
+        return 0,total
     end
-    function f:SetVectorArtwork(enabled)
-        opts.vectorArt = enabled
-        ui.restyle()
-        if self:IsShown() and not closing and not self:IsDeparting() then opts.redraw() end
+    function f:SetVectorArtwork()
+        return false
     end
     function f:SetTheme(id)
         if not UI.hasTheme(id) then return false end
