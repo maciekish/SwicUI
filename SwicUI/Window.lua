@@ -51,7 +51,8 @@ local function drawerBar(ui,opts,db,layout,toggleDrawer)
     local outline = fill(bar,-m.frame,-m.frame,W+2*m.frame,H+2*m.frame,c.edge)
     local plate = fill(bar,0,0,W,H,c.night,"BORDER")
     local sky = ui.backdrop(bar,"drawer",0,0,W,H)
-    ui.bezel(bar)
+    ui.bezel(bar,"bar")
+    local housing = UI.housing(bar)
     local trim = ui.place(CreateFrame("Frame",nil,bar),0,0,W,H)
     ui.corners(trim,W)
     ui.logo(trim,m.barInset,math.ceil((H-m.drawerLogo)/2)-1,m.drawerLogo)
@@ -76,9 +77,11 @@ local function drawerBar(ui,opts,db,layout,toggleDrawer)
         spin()
         opts.open(opts.settings)
     end)
+    ui.bezel(settings,"button")
     local gear = symbol(settings,"G",0,0,B,B,"gear",c.white)
     spin = turn(settings,gear,"Gopqrstu",.32)
     local toggle = button(bar,W-B-1,0,B,B,toggleDrawer)
+    ui.bezel(toggle,"button")
     local chevron = symbol(toggle,"D",0,0,B,B,"chevron",c.gold)
     local flip = turn(toggle,chevron,"DabcdefgVhijklmnU#$%&=JL!",.20)
     function bar:PointChevron(expanded,snap)
@@ -89,16 +92,17 @@ local function drawerBar(ui,opts,db,layout,toggleDrawer)
             flip(self.expanded ~= self.growsUp and 16 or 0,snap)
         end
     end
+    local inset = 0
     local function meter()
         local ratio = bar.ratio or 0
-        progress:SetShown(ratio>0 and not bar.side)
+        progress:SetShown(ratio>0 and not bar.side and not ui.theme.housing)
         vertical:SetShown(ratio>0 and bar.side~=nil)
         if bar.side then
             local height = math.max(1,sh*ratio)
             vertical:SetPoint("TOPLEFT",bar.side=="LEFT" and sw-m.progress or 0,height-sh)
             vertical:SetSize(m.progress,height)
         else
-            progress:SetPoint("TOPLEFT",0,bar.growsUp and 0 or m.progress-H)
+            progress:SetPoint("TOPLEFT",inset,-inset+(bar.growsUp and 0 or m.progress-H))
             progress:SetSize(math.max(1,W*ratio),m.progress)
         end
     end
@@ -118,6 +122,7 @@ local function drawerBar(ui,opts,db,layout,toggleDrawer)
     end
     function bar:RefreshTheme()
         if self.side then sky:Hide() end
+        if ui.theme.housing then ui.readout(count,"readout",count:GetText() or "") end
         count:SetTextColor(unpack(self.complete and c.mint or c.white))
         done:SetTextColor(unpack(self.complete and c.mint or c.white))
     end
@@ -129,21 +134,29 @@ local function drawerBar(ui,opts,db,layout,toggleDrawer)
         local dock = db.drawerDock or anchor
         self.side = opts.sideDrawers and (dock=="LEFT" or dock=="RIGHT") and dock or nil
         local side = self.side~=nil
-        local width,height = side and sw or W,side and sh or H
+        local case = not side and ui.theme.housing
+        inset = ui.theme.artistic and ui.theme.frame.rim or 0
+        local rim,cap = case and case.rim or inset,case and case.cap or 0
+        local width,height = (side and sw or W)+2*rim,(side and sh or H+cap)+2*inset
         self:SetSize(width,height)
         outline:SetSize(width+2*m.frame,height+2*m.frame)
         plate:SetSize(width,height)
+        sky:SetPoint("TOPLEFT",inset,-inset)
+        rail:SetPoint("TOPLEFT",inset,-inset)
+        trim:SetPoint("TOPLEFT",inset,-inset)
         sky:SetShown(not side and ui.theme.drawerBackground~=nil)
-        trim:SetShown(not side)
+        trim:SetShown(not side and not case)
         brand:SetShown(not side)
         count:SetShown(not side)
         rail:SetShown(side)
-        settings:SetPoint("TOPLEFT",side and (sw-B)/2 or gearX,side and (2*B+m.sideBottom-sh) or 0)
-        toggle:SetPoint("TOPLEFT",side and (sw-B)/2 or W-B-1,side and (B+m.sideBottom-sh) or 0)
+        if side then
+            settings:SetPoint("TOPLEFT",inset+(sw-B)/2,2*B+m.sideBottom-sh-inset)
+            toggle:SetPoint("TOPLEFT",inset+(sw-B)/2,B+m.sideBottom-sh-inset)
+        end
         local y = db.drawerAnchor and (db.drawerY or 0) or -(db.drawerY or (H+opts.slot*(H+12)))
         self:ClearAllPoints()
         if side then
-            local limit = math.max(0,(UIParent:GetHeight()/scale-sh)/2)
+            local limit = math.max(0,(UIParent:GetHeight()/scale-height)/2)
             self:SetPoint(self.side,UIParent,self.side,0,math.max(-limit,math.min(limit,y/scale)))
         else
             self:SetPoint(anchor,UIParent,anchor,(db.drawerX or 42)/scale,y/scale)
@@ -152,6 +165,18 @@ local function drawerBar(ui,opts,db,layout,toggleDrawer)
         local above = UIParent:GetHeight()/scale-self:GetTop()
         self.growsUp = not side and (dock=="BOTTOM" or (below < 600 and above > below))
         self.room = side and UIParent:GetHeight()/scale or (self.growsUp and above or below)
+        local y0 = inset+(self.growsUp and 0 or cap)
+        housing(case,y0,cap-y0,true)
+        if not side then
+            settings:SetPoint("TOPLEFT",rim+gearX,-y0)
+            toggle:SetPoint("TOPLEFT",rim+W-B-1,-y0)
+            brand:SetText(case and opts.brand:gsub(" ","") or opts.brand)
+            brand:SetJustifyH(case and "CENTER" or "LEFT")
+            brand:SetPoint("TOPLEFT",case and rim+81 or inset+m.barTitleInset,-y0)
+            brand:SetWidth(case and W-162 or gearX-m.barTitleInset-104)
+            count:SetPoint("TOPLEFT",case and rim+8 or inset+gearX-102,-y0)
+            count:SetJustifyH(case and "LEFT" or "RIGHT")
+        end
         meter()
         self:PointChevron(self.expanded,true)
     end
@@ -242,10 +267,11 @@ function UI.new(opts,db)
     local m,c = theme.metrics,theme.colors
     local side = opts.sidebar and m.sidebarWidth or 0
     local W,H = m.width+side,opts.sidebar and m.settingsHeader or m.windowHeaderHeight
+    local function outerWidth() return W + (theme.frame and theme.frame.rim*2 or 0) end
     local function scale()
         local n = db.scalePercent/100
         if opts.sidebar then
-            n = math.min(n,(UIParent:GetWidth()-16)/W,(UIParent:GetHeight()-16)/m.settingsHeight)
+            n = math.min(n,(UIParent:GetWidth()-16)/outerWidth(),(UIParent:GetHeight()-16)/(m.settingsHeight+(theme.frame and theme.frame.cap*2 or 0)))
         end
         return n
     end
@@ -281,7 +307,13 @@ function UI.new(opts,db)
         local y = math.max(half,math.min(cy,highest))
         f:SetPoint(bar.side,bar,bar.side=="LEFT" and "RIGHT" or "LEFT",0,y-cy)
     end
-    f:SetScript("OnSizeChanged",alignSide)
+    local housing = UI.housing(f)
+    local rim,cap,base = 0,0,0
+    local function caseSize()
+        alignSide()
+        housing(theme.housing,cap,base)
+    end
+    f:SetScript("OnSizeChanged",caseSize)
     position = function()
         -- Saved offsets are UIParent units even when the panel is scaled.
         local anchor, scale = db.anchor or "LEFT", f:GetScale()
@@ -320,7 +352,7 @@ function UI.new(opts,db)
     shadow:SetShown(not drawer)
     local border = background(m.frame, edge, "BORDER")
     local canvas = background(0, night, "ARTWORK")
-    ui.bezel(f)
+    local paintFrame = ui.bezel(f,"window")
     local body = CreateFrame("Frame", nil, f)
     body:SetPoint("TOPLEFT",side,0)
     body:SetPoint("BOTTOMRIGHT",0,0)
@@ -340,10 +372,12 @@ function UI.new(opts,db)
     top:SetScript("OnDragStop",stopMoving)
     ui.backdrop(top,opts.sidebar and "drawer" or "window",0,0,W,H)
     ui.corners(top,W)
-    ui.logo(top,m.logoInset,math.floor((H-m.logo)/2)-1,m.logo)
-    label(top,m.titleInset,H/2-26,W-m.titleInset-96,26,"title",gold,"LEFT",opts.brand)
+    local logo = place(CreateFrame("Frame",nil,top),0,0,W,H)
+    ui.logo(logo,m.logoInset,math.floor((H-m.logo)/2)-1,m.logo)
+    local title = label(top,m.titleInset,H/2-26,W-m.titleInset-96,26,"title",gold,"LEFT",opts.brand)
     local subtitle = label(top,m.titleInset,H/2+2,W-m.titleInset-94,20,"subtitle",white)
     local close = button(top,W-m.closeButton-6,5,m.closeButton,m.closeButton,function() f:Hide() end)
+    ui.bezel(close,"button")
     symbol(close,"X",4,4,m.closeButton-8,m.closeButton-8,"close",white)
     local gear
     if opts.standalone then
@@ -352,12 +386,46 @@ function UI.new(opts,db)
             spin()
             opts.open(opts.settings)
         end)
+        ui.bezel(gear,"button")
         spin = turn(gear,symbol(gear,"G",0,0,m.closeButton,m.closeButton,"close",white),"Gopqrstu",.32)
     end
     local progressRail = fill(body,-side,H,W,m.progress,edge)
     local progress = fill(body,0,H,W,m.progress,mint,"OVERLAY")
     progress:Hide()
 
+    -- The outer frame includes the entire case, so snapping, clipping and
+    -- drag limits operate on the physical edge, not on the display glass.
+    local function fitBody()
+        body:ClearAllPoints()
+        body:SetPoint("TOPLEFT",side+rim,-cap)
+        body:SetPoint("BOTTOMRIGHT",-rim,base)
+    end
+    local function fitCase()
+        local case = theme.housing
+        local horizontal = drawer and not bar.side
+        local frame = theme.frame
+        local join = horizontal and theme.artistic and (bar.growsUp and 2 or 1) or nil
+        if join ~= f.joinEdge then
+            f.joinEdge = join
+            paintFrame(theme)
+        end
+        rim = frame and frame.rim or 0
+        cap = frame and (not horizontal or bar.growsUp) and frame.cap or 0
+        base = frame and (not horizontal or not bar.growsUp) and frame.cap or 0
+        f.caseHeight = cap+base
+        f:SetWidth(outerWidth())
+        fitBody()
+        caseSize()
+        logo:SetShown(not case)
+        title:SetText(case and opts.brand:gsub(" ","") or opts.brand)
+        for _,l in ipairs({title,subtitle}) do
+            l:SetJustifyH(case and "CENTER" or "LEFT")
+            local y = l==title and H/2-26 or H/2+2
+            l:SetPoint("TOPLEFT",case and 72 or m.titleInset,-y)
+            l:SetWidth(case and W-144 or W-m.titleInset-(l==title and 96 or 94))
+        end
+    end
+    fitCase()
     local card, reveal
     function f:IsDeparting()
         return card and card:IsShown()
@@ -369,12 +437,11 @@ function UI.new(opts,db)
         end
         if reveal then
             reveal = nil
-            body:ClearAllPoints()
-            body:SetAllPoints(f)
+            fitBody()
             body:SetAlpha(1)
         end
         closing = false
-        f:SetWidth(W)
+        f:SetWidth(outerWidth())
         f:SetScript("OnUpdate",nil)
         f:SetClipsChildren(false)
         if not f:IsDeparting() then return interrupted end
@@ -393,23 +460,24 @@ function UI.new(opts,db)
         body:SetAlpha(eased)
         if bar.side and reveal.from==0 then
             local start = reveal.width or 0
-            f:SetSize(math.max(1,start+(W-start)*eased),reveal.to)
+            f:SetSize(math.max(1,start+(outerWidth()-start)*eased),reveal.to)
             if reveal.alpha then body:SetAlpha(reveal.alpha+(1-reveal.alpha)*eased) end
-            body:SetPoint(bar.side=="LEFT" and "TOPRIGHT" or "TOPLEFT",0,0)
+            body:SetPoint(bar.side=="LEFT" and "TOPRIGHT" or "TOPLEFT",bar.side=="LEFT" and -rim or rim,-cap)
         else
-            f:SetSize(W,math.max(1,reveal.from+(reveal.to-reveal.from)*eased))
-            body:SetPoint("TOPLEFT",0,(bar.growsUp and -1 or 1)*m.pageInset*(1-eased))
+            f:SetSize(outerWidth(),math.max(1,reveal.from+(reveal.to-reveal.from)*eased))
+            body:SetPoint("TOPLEFT",rim,-cap+(bar.growsUp and -1 or 1)*m.pageInset*(1-eased))
         end
     end
     function f:SetPageHeight(height)
+        height = height + cap + base
         if closing then return end
         if reveal then
             -- A section can unfold while a new page is still appearing.
             reveal.to = height
-            body:SetHeight(height)
+            body:SetHeight(height-cap-base)
             showPage()
         else
-            self:SetSize(W,height)
+            self:SetSize(outerWidth(),height)
         end
     end
     local function pageStep(_,elapsed)
@@ -422,7 +490,7 @@ function UI.new(opts,db)
         reveal = type(from)=="table" and from or {from=from,t=0}
         reveal.to = f:GetHeight()
         body:ClearAllPoints()
-        body:SetSize(W,reveal.to)
+        body:SetSize(W,reveal.to-cap-base)
         self:SetClipsChildren(true)
         showPage()
         self:SetScript("OnUpdate",pageStep)
@@ -440,8 +508,8 @@ function UI.new(opts,db)
         if lateral then
             reveal = reveal or {from=0,to=from,t=1}
             body:ClearAllPoints()
-            body:SetSize(W,from)
-            body:SetPoint(bar.side=="LEFT" and "TOPRIGHT" or "TOPLEFT",0,0)
+            body:SetSize(W,math.max(1,from-cap-base))
+            body:SetPoint(bar.side=="LEFT" and "TOPRIGHT" or "TOPLEFT",bar.side=="LEFT" and -rim or rim,-cap)
         end
         local t = 0
         local chrome = shifts and to-f.viewport:GetHeight()
@@ -488,7 +556,7 @@ function UI.new(opts,db)
             local fold = k*k*(3-2*k)
             body:SetAlpha(1-ramp(t/.19))
             if t >= .19 then body:Hide() end
-            f:SetSize(W+(card:GetWidth()-W)*fold,height+(card:GetHeight()-height)*fold)
+            f:SetSize(outerWidth()+(card:GetWidth()-W)*fold,height+(card:GetHeight()+cap+base-height)*fold)
             card:Fly(t)
             local lift = ramp((t-1.8)/.28)
             if drawer and lift > 0 then
@@ -542,6 +610,7 @@ function UI.new(opts,db)
         bar:SetScale(db.scalePercent/100)
         position()
         ui.resize()
+        bar:RefreshTheme()
         if f:IsShown() then opts.redraw() end
     end
     local function finishScale(save)
@@ -575,14 +644,17 @@ function UI.new(opts,db)
 
     f.theme = theme
     function f:SetTheme(id)
-        local known = UI.instrumentTheme and UI.instrumentTheme.id==id
-        for _,def in ipairs(UI.themes) do
-            if def.id == id then known = true; break end
-        end
-        if not known then return false end
+        if not UI.hasTheme(id) then return false end
         db.theme = id
         if theme.id ~= id then
+            local hadCase = theme.frame
             UI.resolveTheme(id,opts,theme)
+            if hadCase or theme.frame then
+                restore()
+                f:SetScale(scale())
+                position()
+                fitCase()
+            end
             shadow:SetColorTexture(unpack(c.shadow))
             border:SetColorTexture(unpack(edge))
             canvas:SetColorTexture(unpack(night))
@@ -596,11 +668,12 @@ function UI.new(opts,db)
 
     f.body, f.foot, f.ui, f.options, f.bar = body, foot, ui, opts, bar
     function f:Layout(tab,compact,text)
+        if theme.frame then fitCase() end
         close.tip = opts.closeTip and L(opts.closeTip)
-        subtitle:SetText(text or "")
+        ui.readout(subtitle,"small",text or "")
         local tabY = drawer and 0 or tabTop
         top:SetShown(not drawer)
-        progressRail:SetShown(not drawer)
+        progressRail:SetShown(not drawer and not theme.housing)
         if gear then gear.tip = L("Settings") end
         divider:SetShown(not compact and #titles>0)
         divider:SetPoint("TOPLEFT",0,-tabY-tabHeight)
@@ -625,12 +698,13 @@ function UI.new(opts,db)
         shadow:SetShown(not drawer)
         db.enabled.drawer = enabled
         position()
+        fitCase()
         bar:SetShown(enabled)
     end
     function f:SetProgress(state,expanded)
         bar:SetShown(drawer)
         if drawer then bar:Update(state,expanded) end
-        progress:SetShown(not drawer and state.total > state.missing)
+        progress:SetShown(not drawer and not theme.housing and state.total > state.missing)
         progress:SetWidth(math.max(1,W*(state.total-state.missing)/math.max(1,state.total)))
     end
     function f:IsClosing() return closing end

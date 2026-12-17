@@ -1,6 +1,6 @@
 local wow = dofile("tests/wow.lua")
 local UI = wow.loadAddon("SwicUI","SwicUI")
-local active, scale, clicked
+local active, scale, clicked, selectedVariant, artSelected
 local function host(id, sidebar)
     local f
     local items = {{key=1,name="General"},{key=2,name="Short"},{key=3,name="Items",divider=true}}
@@ -11,6 +11,9 @@ local function host(id, sidebar)
         for i=1,active==2 and 1 or 20 do group.rows[i]={key=i,label="Option "..i} end
         if active==1 then
             group.rows[1].preview=UI.themes[2]
+            group.rows[1].variant=UI.variants and UI.variants[UI.themes[2].id] or UI.themes[1]
+            group.rows[1].on=true
+            group.rows[1].variantOn=artSelected
             group.rows[2].preview=UI.themes[1]
             group.rows[3].preview=UI.instrumentTheme
         end
@@ -21,6 +24,7 @@ local function host(id, sidebar)
         draw()
     end
     f=UI.new({id=id,tabs={"Main","Settings"},open=function(i) clicked=i end,
+        click=function(_,_,variant) selectedVariant=variant end,
         select=pick,redraw=draw,sidebar=sidebar and pick or nil,standalone=not sidebar,
         scaleChanged=function(n) scale=n end},{enabled={drawer=false},anchor="CENTER",x=0,y=0})
     pick(1)
@@ -36,11 +40,21 @@ assert(entry:GetRight()<=w.viewport:GetLeft() and entry:GetLeft()>=w:GetLeft())
 local height=w:GetHeight()
 local card=wow.find(function(o) return o.data and o.data.preview and o:GetParent()==w.viewport.child end)
 assert(card.sample:GetTexture()==UI.themes[2].drawerBackground and card.name.font==UI.themes[2].fonts.title)
+assert(card.clean:IsShown() and card.art:IsShown() and card.selection:IsShown() and not card.art.selection:IsShown())
+assert(card.clean:GetLeft()==card:GetLeft()+3 and card.art:GetRight()==card:GetRight()-3)
+assert(card.clean:GetRight()+3==card.art:GetLeft())
+assert(card.art.name:GetText()==card.name:GetText())
+card.art:Click(); assert(selectedVariant==true)
+artSelected=true; draw()
+assert(not card.selection:IsShown() and card.art.selection:IsShown())
+card.clean:Click(); assert(selectedVariant==false)
+artSelected=false; draw()
+assert(card.selection:IsShown() and not card.art.selection:IsShown())
 assert(w:GetAlpha()<1)
 w.body:Fire("OnUpdate",.05)
 assert(w:GetAlpha()>0 and w:GetAlpha()<1)
 entry:Click()
-assert(not card.sample:IsShown() and card.name.font==w.theme.fonts.body)
+assert(not card.sample:IsShown() and not card.clean:IsShown() and not card.art:IsShown() and card.name.font==w.theme.fonts.body and card.name:GetHeight()==20)
 assert(active==2 and w:GetHeight()==height and not w.viewport:GetScript("OnUpdate"))
 w.body:Fire("OnUpdate",.4)
 assert(not w.body:GetScript("OnUpdate") and w:GetAlpha()==1)

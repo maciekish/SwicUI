@@ -1,6 +1,6 @@
 local wow = dofile("tests/wow.lua")
 local UI = wow.loadAddon("SwicUI","SwicUI")
-assert(#UI.themes == 15 and UI.themes[1].id=="default")
+assert(#UI.themes == 16 and UI.themes[1].id=="default")
 local ids = {}
 local function luminance(c)
     local function linear(v)
@@ -169,4 +169,4 @@ for _,side in ipairs({"LEFT","RIGHT"}) do
     f.bar:Fire("OnDragStop")
     assert(not db.drawerDock and f.bar:GetWidth()==384 and f.bar:GetHeight()==42)
 end
-print("PASS: 15 themes, contrast, host isolation, pooled artwork, swatches and interruptible glyphs")
+print("PASS: 16 theme pairs, contrast, host isolation, pooled artwork, swatches and interruptible glyphs")

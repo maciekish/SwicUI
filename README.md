@@ -134,9 +134,12 @@ end)
 
 ## Themes
 
-The 15 presets in [Themes.lua](SwicUI/Themes.lua) include Default, Citadel,
-Emberforge, Parchment, all nine Forever classes and both factions. Parchment
-is the light option. Each host can offer its own picker:
+The 16 presets in [Themes.lua](SwicUI/Themes.lua) include Default, Citadel,
+Emberforge, Parchment, all nine Forever classes and both factions, plus Winter Veil. Parchment
+is the light option. Use `SwicUI.variants[preset.id]` to get its artistic
+counterpart. A Settings row with `theme=preset` and `variant=counterpart`
+shows both cards with independent artwork, type and frames. The click handler
+receives a third argument, true for the artistic card. Each host can offer its own picker:
 
 ```lua
 for _, preset in ipairs(SwicUI.themes) do

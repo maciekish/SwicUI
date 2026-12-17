@@ -1,12 +1,12 @@
 local wow = dofile("tests/wow.lua")
 local UI = wow.loadAddon("SwicUI","SwicUI")
-assert(#UI.themes == 15)
+assert(#UI.themes == 16)
 for _,def in ipairs(UI.themes) do assert(def.id ~= "fms") end
 local opts = {background="Title",drawerBackground="Bar"}
 local theme = UI.resolveTheme("fms",opts)
 assert(theme.id == "fms" and theme.name == "Boeing FMS")
 assert(not theme.background and not theme.drawerBackground)
-assert(theme.fonts.body:match("IBMPlexMono%.ttf$") and theme.fonts.title == theme.fonts.body)
+assert(theme.fonts.body:match("IBMPlexMono%.ttf$") and theme.fonts.title:match("BoeingCDU%-Large%.ttf$"))
 assert(theme.fonts.symbol:match("Symbols%.ttf$"))
 local sidebar = UI.resolveTheme("fms",{sidebar=true,background="Title"})
 assert(sidebar.metrics.width == sidebar.metrics.settingsWidth and not sidebar.background)
@@ -30,22 +30,40 @@ local wide = CreateFrame("Frame",nil,UIParent)
 wide:SetSize(640,74)
 local wideArt = ui.backdrop(wide,"drawer",0,0,640,74)
 assert(not wideArt:IsShown())
-ui.bezel(frame)
+local face = UI.housing(frame)
+face(theme.housing,52,52)
+assert(theme.fonts.small:match("BoeingCDU%-Small%.ttf$"))
+ui.bezel(frame,"window")
 local label = ui.label(frame,0,0,180,20,"name",theme.colors.white,"LEFT","Zażółć Привет →")
+ui.readout(label,"readout","Gear: 91%")
+assert(label.font == theme.fonts.readout)
+ui.readout(label,"readout","Zażółć Привет →")
 local symbol = ui.symbol(frame,"X",0,0,20,20,"close",theme.colors.white)
 assert(label.font == theme.fonts.body and symbol.font == theme.fonts.symbol)
 local function visiblePlates()
     local count = 0
     for _,o in ipairs(wow.frames) do
-        if o:GetParent() == frame and o.kind == "Texture" and o.color and o:IsShown() then count=count+1 end
+        if o:GetParent() == frame and o.kind == "Texture" and o.texture==UI.instrumentTheme.housing.texture and o:IsShown() then count=count+1 end
     end
     return count
 end
 assert(not art:IsShown() and not drawer:IsShown() and not crest:IsShown() and not takeoff:IsShown())
-assert(visiblePlates() == 19)
+assert(visiblePlates() == 20)
+ui.readout(label,"readout","<REPAIR")
+assert(label.font==theme.fonts.title)
+ui.readout(label,"readout","Zażółć Привет →")
+assert(label.font==theme.fonts.body)
+frame:SetSize(384,130)
+face(theme.housing,52,52)
+assert(visiblePlates()==8)
+frame:SetSize(100,20)
+face(theme.housing,52,52)
+assert(visiblePlates()==0)
+frame:SetSize(384,400)
 local color = theme.colors.white
 UI.resolveTheme("default",opts,theme)
 ui.restyle()
+face(theme.housing,52,52)
 assert(theme.colors.white == color and visiblePlates() == 0)
 assert(art:IsShown() and art.texture == "Title" and drawer.texture == "Bar" and crest.texture == "Bar")
 assert(wideArt:IsShown() and wideArt.texture == "Bar")
@@ -53,5 +71,69 @@ assert(label.font == theme.fonts.body and not label.font:match("IBMPlexMono"))
 assert(other.colors.gold[1] == unchanged)
 UI.resolveTheme("fms",opts,theme)
 ui.restyle()
-assert(visiblePlates() == 19 and not art:IsShown() and not wideArt:IsShown() and label.font:match("IBMPlexMono"))
+face(theme.housing,52,52)
+assert(visiblePlates() == 20 and not art:IsShown() and not wideArt:IsShown() and label.font:match("IBMPlexMono"))
+local panel,db
+db={enabled={drawer=true},drawerX=0,drawerY=0}
+local function display()
+    panel:Restore()
+    panel:SetProgress({missing=1,total=3},true)
+    panel:Layout(1,true)
+    panel:Render({{name="Town",key="Town",rows={{key="repair",label="Repair",value="80%"}}}},{compact=true,start=0})
+    panel:Show()
+end
+panel=UI.new({id="Instrument",tabs={"List","Options"},standalone=true,sideDrawers=true,
+    open=display,select=display,redraw=display},db)
+display()
+local width, height=panel:GetSize()
+for _,dock in ipairs({"TOP","BOTTOM","LEFT","RIGHT"}) do
+    db.drawerDock,db.drawerAnchor=dock,dock
+    assert(panel:SetTheme("fms"))
+    local rail=dock=="LEFT" or dock=="RIGHT"
+    assert(panel:GetWidth()==width+152 and panel:GetHeight()==height+(rail and 104 or 52))
+    assert(panel.body:GetWidth()==width and panel.body:GetHeight()==height)
+    assert(panel.bar:GetWidth()==(rail and 52 or width+152))
+    assert(panel:SetTheme("DRUID:art"))
+    assert(panel:GetWidth()==width+20 and panel.body:GetWidth()==width)
+    assert(panel.body:GetHeight()==height and panel:GetHeight()==height+(rail and 20 or 10))
+    assert(panel.bar:GetWidth()==(rail and 72 or width+20))
+    assert(panel:SetTheme("default"))
+    assert(panel:GetWidth()==width and panel:GetHeight()==height)
+end
+for _,def in ipairs(UI.themes) do
+    local variant=UI.variants[def.id]
+    assert(variant.id==def.id..":art" and panel:SetTheme(variant.id))
+    assert(panel.theme.artistic==def.id and panel.theme.fonts.title==variant.fonts.title)
+    assert(panel:SetTheme(def.id) and not panel.theme.artistic)
+end
+panel:SetDrawer(false)
+panel:SetTheme("winter:art")
+assert(panel.body:GetTop()==panel:GetTop()-10 and panel.body:GetRight()==panel:GetRight()-10)
+panel:SetTheme("default")
+assert(panel.body:GetTop()==panel:GetTop() and panel.body:GetRight()==panel:GetRight())
 print("PASS: isolated FMS palette, font, artwork and bezel transitions")
+-- Instrument counts stay in the same face even when only the bar is visible.
+db.drawerDock,db.drawerAnchor="TOP","TOP"
+panel:SetDrawer(true)
+panel:SetTheme("fms")
+local count = assert(wow.find(function(o)
+    return o:GetParent()==panel.bar and o.text=="2 / 3"
+end))
+assert(count.font==theme.fonts.readout)
+panel:Hide()
+panel:Resize()
+assert(count.font==panel.theme.fonts.readout)
+-- Localized clients can supply non-Latin labels, including other host names.
+local localized = UI.new({id="Translated",brand="Проверка",tabs={"List","Options"},
+    open=function() end,select=function() end,redraw=function() end},{enabled={drawer=true}})
+for _,id in ipairs({"DRUID:art","fms","default:art"}) do
+    assert(localized:SetTheme(id))
+    local n = 0
+    for _,o in ipairs(wow.frames) do
+        if o.text=="Проверка" then
+            assert(o.font==localized.theme.fonts.body)
+            n=n+1
+        end
+    end
+    assert(n==2)
+end

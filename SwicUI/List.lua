@@ -51,7 +51,7 @@ function UI.attachList(f,db)
         end
         for _,row in ipairs(rows) do
             if row:IsShown() then
-                row.separator:SetShown(row.bottom < content:GetHeight() and math.abs(row.bottom-bottom) > 2)
+                row.separator:SetShown((not row.data or not row.data.theme) and row.bottom < content:GetHeight() and math.abs(row.bottom-bottom) > 2)
             end
         end
         thumb:ClearAllPoints()
@@ -226,6 +226,7 @@ function UI.attachList(f,db)
     -- need them. Leave both the button hit area and tab switches untouched.
     local function picture(r,view,indent)
         local icon, side = view.texture,m.rowIconSize
+        if f.theme.housing and opts.standalone then icon = nil end
         local x,y = m.rowIcon+indent,(H-side)/2
         if icon and not r.picture then
             local border,crop = m.pictureBorder,m.imageCrop
@@ -260,31 +261,77 @@ function UI.attachList(f,db)
     end
 
     -- Restore the active theme when a pooled preview becomes a normal row.
-    local function sample(r,def)
+    local function sample(r,def,variant)
         if not def and not r.sample then return end
+        local width, height = W-m.gutter, H-6
         if def and not r.sample then
-            r.sample = place(r:CreateTexture(nil,"BACKGROUND"),0,1,W-m.gutter,H-2)
-            r.selection = fill(r,0,1,m.progress,H-2,mint,"ARTWORK")
+            r.sample = place(r:CreateTexture(nil,"BACKGROUND"),3,3,width-6,height)
+            r.selection = fill(r,6,6,3,height-6,mint,"OVERLAY")
+        end
+        if variant and not r.clean then
+            local half = (width-9)/2
+            r.clean = button(r,3,3,half,height,function()
+                if opts.click then opts.click(r.data,r.groupKey,false) end
+            end)
+            r.art = button(r,6+half,3,half,height,function()
+                if opts.click then opts.click(r.data,r.groupKey,true) end
+            end)
+            r.art.sample = place(r.art:CreateTexture(nil,"BACKGROUND"),0,0,half,height)
+            r.art.selection = fill(r.art,3,3,3,height-6,mint,"OVERLAY")
+            r.art.name = label(r.art,0,0,half,height,"barTitle",gold,"CENTER")
+            if UI.ornaments then
+                r.clean.ornaments = UI.ornaments(r.clean,"cell")
+                r.art.ornaments = UI.ornaments(r.art,"cell")
+            end
+        end
+        if r.clean then
+            r.clean:SetShown(variant~=nil)
+            r.art:SetShown(variant~=nil)
+            if r.clean.ornaments then r.clean.ornaments(variant and def or nil) end
+            if r.art.ornaments then r.art.ornaments(variant) end
         end
         r.sample:SetShown(def~=nil)
-        r.selection:SetShown(def~=nil and r.data.on)
+        r.selection:SetShown(def~=nil and r.data.on and not r.data.variantOn)
         local style = def or f.theme
         local face = def and style.fonts.title or style.fonts.name or style.fonts.body
         local size = def and style.sizes.barTitle or style.sizes.name
         r.name:SetFont(face,PixelUtil.GetNearestPixelSize(size,r:GetEffectiveScale(),1),"")
+        r.name:SetJustifyH(def and "CENTER" or "LEFT")
         r.detail:SetTextColor(unpack(style.colors.dim))
-        if not def then return end
-        local path = def.drawerBackground or def.background
-        if def.id=="default" then path = opts.drawerBackground or opts.background end
-        if path then
-            r.sample:SetTexture(path)
-            r.sample:SetTexCoord(unpack(def.coords.drawer))
-        else
-            r.sample:SetColorTexture(unpack(def.colors.night))
+        r.detail:SetShown(not def)
+        if not def then r.name:SetHeight(20); return end
+        local half = variant and (width-9)/2 or width-6
+        r.sample:SetWidth(half)
+        r.name:ClearAllPoints()
+        r.name:SetPoint("TOPLEFT",3,-3)
+        r.name:SetSize(half,height)
+        r.icon:Hide()
+        local function background(texture,theme)
+            local path = theme.drawerBackground or theme.background
+            if theme.id=="default" then path = opts.drawerBackground or opts.background end
+            if path then
+                texture:SetTexture(path)
+                texture:SetTexCoord(unpack(theme.coords.drawer))
+            else
+                texture:SetColorTexture(unpack(theme.colors.night))
+            end
         end
+        background(r.sample,def)
         r.selection:SetColorTexture(unpack(def.colors.mint))
         r.name:SetTextColor(unpack(def.colors.gold))
-        r.icon:SetTextColor(unpack(def.colors.mint))
+        if variant then
+            background(r.art.sample,variant)
+            r.art.selection:SetShown(not not r.data.variantOn)
+            r.art.selection:SetColorTexture(unpack(variant.colors.mint))
+            local text = r.name:GetText()
+            local title = variant.fonts.title
+            if text:find("[\208\209]") or (variant.artistic=="DRUID" and text:find("[\128-\255]")) then
+                title = UI.variants.HUNTER.fonts.title
+            end
+            r.art.name:SetFont(title,PixelUtil.GetNearestPixelSize(variant.sizes.barTitle,r:GetEffectiveScale(),1),"")
+            r.art.name:SetTextColor(unpack(variant.colors.gold))
+            r.art.name:SetText(r.name:GetText())
+        end
     end
     local function paint(r, row, y, nested)
         r.data, r.title, r.tip = row, row.label, row.tip
@@ -299,7 +346,10 @@ function UI.attachList(f,db)
         r.modify.tip, r.remove.tip = view.editTip, view.removeTip
         r.amount:SetText(view.amount or "")
         r.deleteIcon:SetTextColor(unpack(view.confirm and amber or dim))
-        r.value:SetText(view.value or L(row.on and "On" or "Off"))
+        local terminal = f.theme.housing and opts.standalone
+        local value = view.value or L(row.on and "On" or "Off")
+        if terminal and value~="" then value = value..">" end
+        u.readout(r.value,"readout",value)
         r.value:SetTextColor(unpack(color))
         local icon = view.icon or (row.on and "1" or "0")
         r.bottom = y+H
@@ -316,10 +366,19 @@ function UI.attachList(f,db)
         r.name:SetText(view.name or row.label)
         r.name:SetTextColor(unpack(view.muted and dim or white))
         r.detail:SetText(sub)
-        sample(r,view.preview)
+        sample(r,view.preview,view.variant)
+        if f.theme.housing and not view.preview then
+            if terminal then
+                r.icon:SetShown(view.complete==true)
+                r.name:SetPoint("TOPLEFT",view.complete and m.rowText or m.padding,sub=="" and -11 or -3)
+                r.detail:SetPoint("TOPLEFT",view.complete and m.rowText or m.padding+8,-22)
+            end
+            u.readout(r.name,"readout",(terminal and not view.complete and "<" or "")..(view.name or row.label))
+            u.readout(r.detail,"small",sub)
+        end
         local room = actions(r,view,row.on ~= false and not edit and not remove)
         local textRoom = W-(view.wide and 140 or 180)
-        r.name:SetWidth((room or textRoom)-indent)
+        if not view.preview then r.name:SetWidth((room or textRoom)-indent) end
         r.detail:SetWidth(math.min(room or math.huge,view.detailWidth or room or W-180)-indent)
         if view.swatch and not r.chips then
             r.chips = {}
@@ -518,7 +577,7 @@ function UI.attachList(f,db)
                 b:SetPoint("TOPLEFT",0,-y)
                 shift(b,key,previousHeaders)
                 appear(b,key,previousHeaders,true)
-                b.titleText:SetText(L(group.name))
+                u.readout(b.titleText,"small",L(group.name))
                 b.mark:SetText(expanded and "D" or "V")
                 b:Show()
                 y = y + (nested and SUBHEADER or HEADER)
@@ -551,7 +610,7 @@ function UI.attachList(f,db)
         -- Keep the controls outside the moving region. Only the list scrolls.
         local bottom = compact and 0 or m.footerHeight
         local room = db.enabled.drawer ~= false and f.bar.room or UIParent:GetHeight()/f:GetScale()-20
-        local available = room-start-bottom-12
+        local available = room-start-bottom-12-(f.caseHeight or 0)
         local page = opts.sidebar and m.settingsHeight-start-bottom or math.max(48,math.min(m.viewport,available))
         -- Prefer a complete last row over a cut-off badge or a stranded
         -- header. Never take space that isn't available on screen.
