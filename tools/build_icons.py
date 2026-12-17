@@ -122,7 +122,7 @@ for code, name in (("C","checked"), ("A","attention")):
         capsule(0, -157, 47)
     save(code, name)
 
-for i, code in enumerate("DabcdefgVhijklmnU"):
+for i, code in enumerate("DabcdefgVhijklmnU#$%&=JL!"):
     polygon(rotate([(-368,120),(-278,210),(0,-66),(278,210),(368,120),(0,-246)], i*pi/16), .045)
     save(code, "chevron%d" % i)
 for i in (-1,1):

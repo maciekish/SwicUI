@@ -44,7 +44,7 @@ function UI.widgets(opts,theme)
     end
 
     local function paintArt(t,kind)
-        local path = kind=="drawer" and theme.drawerBackground or theme.background
+        local path = (kind=="drawer" or kind=="crest") and theme.drawerBackground or theme.background
         t:SetTexture(path)
         t:SetShown(path ~= nil)
         if kind=="takeoff" then t:SetVertexColor(unpack(c.tint)) end

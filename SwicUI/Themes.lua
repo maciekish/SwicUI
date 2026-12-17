@@ -5,6 +5,8 @@ local media = UI.media
 -- A single geometry grid keeps the drawer aligned with its window when a
 -- theme is changed during a session. All dimensions below are design units.
 local metrics = {
+    sideWidth=52, sideHeight=218, crestHeight=70, sideLogo=32,
+    sideDoneY=77, sideTotalY=106, sideCountH=26, sideRule=22, sideBottom=3,
     width=384, windowHeaderHeight=88, drawerHeight=42, footerHeight=38,
     progress=2, frame=1, shadow=3, padding=16, formMargin=14, indent=12,
     headerHeight=24, subheaderHeight=22, rowHeight=42, rule=1, viewport=400,
@@ -18,7 +20,7 @@ local metrics = {
     drawerCrop={0,1,24/88,66/88},
 }
 local sizes = {
-    title=18, barTitle=14, subtitle=13, count=15, gear=21, chevron=18, close=18,
+    railCount=16, railTotal=14, title=18, barTitle=14, subtitle=13, count=15, gear=21, chevron=18, close=18,
     group=12, groupMark=13, name=14, detail=11, value=12, status=22, badgeRim=17, badgeDisk=15, badgeCheck=15, action=17,
     tab=13, input=13, caption=13, percent=14, hint=11, placeholder=12, edit=18,
     confirm=21, empty=14, amount=13, clear=17, corner=16, footer=12, takeoff=18,
@@ -38,8 +40,8 @@ local function mix(a,b,t,alpha)
     return {a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t,a[3]+(b[3]-a[3])*t,alpha}
 end
 UI.tooltip = {title=classic.gold, text={.9,.93,1}, warning=classic.amber}
-local single = {window={0,1,0,1},drawer=metrics.drawerCrop,takeoff={0,.86,0,1}}
-local atlas = {window={0,1,0,.5},drawer={0,1,.5+24/176,.5+66/176},takeoff={0,.86,0,.5}}
+local single = {crest={.65,.785,0,70/88},window={0,1,0,1},drawer=metrics.drawerCrop,takeoff={0,.86,0,1}}
+local atlas = {crest={.468,.603,.5,.5+70/176},window={0,1,0,.5},drawer={0,1,.5+24/176,.5+66/176},takeoff={0,.86,0,.5}}
 local presets = {}
 UI.themes = presets
 -- Ornament codes are mirrored vector corners in Symbols.ttf. The host can

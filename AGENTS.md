@@ -29,7 +29,11 @@ Read the applicable local coding rules, this guide and the consuming code first.
    a missing function or weaken an assertion just to make CI pass.
 3. Run `python3 -B scripts/test_release.py` and `git diff --check`.
    For shared changes also run the dependent addon's suite against this tree.
-4. For UI changes compare before/after previews. Check two simultaneous hosts,
+4. For every UI or theme change use the host's strict preview renderer.
+   Visually compare every theme before and after in the full window, floating
+   drawer and four docked layouts (top, bottom, left and right). Review the
+   collapsed bar and the Settings, theme selector and Pack list screens too.
+   Check two simultaneous hosts,
    scaled dragging, bottom docking, empty and long lists, keyboard focus,
    collapse/reopen and interrupted motion. Check in Forever when available;
    report mocked and in-game results separately. Get an independent review.

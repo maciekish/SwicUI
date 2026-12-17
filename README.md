@@ -71,7 +71,10 @@ end)
   `compact=true` to both Layout (second argument) and Render. Use
   `shrinking=true` when rows disappear. The user can drag either layout, snap
   within five physical pixels of an edge or twelve of a center axis, and change
-  scale from 65% to 125%. A low bar can grow upward. Escape closes floating windows but leaves drawers open.
+  scale from 65% to 125%. A low bar can grow upward.
+  Opt in with `sideDrawers=true` to convert left and right docks into portrait
+  rails. The panel slides inward. Top and bottom win at corners. Drag away
+  from the edge to return to a horizontal bar. Escape closes floating windows but leaves drawers open.
 - **Drawer page changes.** Capture the current height (zero when hidden),
   call `window:Restore()`, lay out the new page with Layout and Render,
   then call `window:Reveal(oldHeight)`. This eases the height and fades in
@@ -137,7 +140,7 @@ When designing a new preset, define its palette, title face, ornaments and
 artwork in Themes.lua. The shared metrics grid sets margins, padding and
 dimensions in design units so switching does not move a panel. The client
 rasterizes type and symbols at the effective screen scale. Default uses
-the host's art; other themes use two crops of a single landscape atlas.
+the host's art; other themes use separate window, drawer and portrait crops of one landscape atlas.
 To rebuild the atlases from their vector source, follow the two commands
 in [build_landscapes.cjs](tools/build_landscapes.cjs).
 

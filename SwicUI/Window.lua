@@ -48,15 +48,28 @@ local function drawerBar(ui,opts,db,layout,toggleDrawer)
     bar:SetClampedToScreen(true)
     bar:EnableMouse(true)
     bar:RegisterForDrag("LeftButton")
-    fill(bar,-m.frame,-m.frame,W+2*m.frame,H+2*m.frame,c.edge)
-    fill(bar,0,0,W,H,c.night,"BORDER")
-    ui.backdrop(bar,"drawer",0,0,W,H)
-    ui.corners(bar,W)
-    ui.logo(bar,m.barInset,math.ceil((H-m.drawerLogo)/2)-1,m.drawerLogo)
+    local outline = fill(bar,-m.frame,-m.frame,W+2*m.frame,H+2*m.frame,c.edge)
+    local plate = fill(bar,0,0,W,H,c.night,"BORDER")
+    local sky = ui.backdrop(bar,"drawer",0,0,W,H)
+    local trim = ui.place(CreateFrame("Frame",nil,bar),0,0,W,H)
+    ui.corners(trim,W)
+    ui.logo(trim,m.barInset,math.ceil((H-m.drawerLogo)/2)-1,m.drawerLogo)
     local gearX = W-2*B-2
-    label(bar,m.barTitleInset,0,gearX-m.barTitleInset-120,B,"barTitle",c.gold,"LEFT",opts.brand)
+    local brand = label(bar,m.barTitleInset,0,gearX-m.barTitleInset-120,B,"barTitle",c.gold,"LEFT",opts.brand)
     local count = label(bar,gearX-102,0,91,B,"count",c.white,"RIGHT")
     local progress = fill(bar,0,H-m.progress,W,m.progress,c.mint,"ARTWORK")
+    -- A portrait crop, not a rotated title. Leave the middle of the rail
+    -- available as a drag handle and keep both controls at full hit size.
+    local sw,sh = m.sideWidth,m.sideHeight
+    local rail = ui.place(CreateFrame("Frame",nil,bar),0,0,sw,sh)
+    rail:Hide()
+    ui.backdrop(rail,"crest",0,0,sw,m.crestHeight)
+    ui.corners(rail,sw)
+    ui.logo(rail,(sw-m.sideLogo)/2,m.barInset,m.sideLogo)
+    local done = label(rail,0,m.sideDoneY,sw,m.sideCountH,"railCount",c.white,"CENTER")
+    local total = label(rail,0,m.sideTotalY,sw,m.sideCountH,"railTotal",c.dim,"CENTER")
+    local rule = fill(rail,(sw-m.sideRule)/2,m.sideTotalY-2,m.sideRule,1,c.gold,"ARTWORK")
+    local vertical = fill(rail,0,0,m.progress,sh,c.mint,"OVERLAY")
     local spin
     local settings = button(bar,gearX,0,B,B,function()
         spin()
@@ -66,10 +79,27 @@ local function drawerBar(ui,opts,db,layout,toggleDrawer)
     spin = turn(settings,gear,"Gopqrstu",.32)
     local toggle = button(bar,W-B-1,0,B,B,toggleDrawer)
     local chevron = symbol(toggle,"D",0,0,B,B,"chevron",c.gold)
-    local flip = turn(toggle,chevron,"DabcdefgVhijklmnU",.20)
+    local flip = turn(toggle,chevron,"DabcdefgVhijklmnU#$%&=JL!",.20)
     function bar:PointChevron(expanded,snap)
         self.expanded = not not expanded
-        flip(self.expanded ~= self.growsUp and 16 or 0,snap)
+        if self.side then
+            flip((self.side=="LEFT")==self.expanded and 24 or 8,snap)
+        else
+            flip(self.expanded ~= self.growsUp and 16 or 0,snap)
+        end
+    end
+    local function meter()
+        local ratio = bar.ratio or 0
+        progress:SetShown(ratio>0 and not bar.side)
+        vertical:SetShown(ratio>0 and bar.side~=nil)
+        if bar.side then
+            local height = math.max(1,sh*ratio)
+            vertical:SetPoint("TOPLEFT",bar.side=="LEFT" and sw-m.progress or 0,height-sh)
+            vertical:SetSize(m.progress,height)
+        else
+            progress:SetPoint("TOPLEFT",0,bar.growsUp and 0 or m.progress-H)
+            progress:SetSize(math.max(1,W*ratio),m.progress)
+        end
     end
     function bar:Update(state,expanded)
         settings.tip = L("Settings")
@@ -79,30 +109,58 @@ local function drawerBar(ui,opts,db,layout,toggleDrawer)
         count:SetText(state.loading and "…" or state.total > 0 and n..separator..state.total or "")
         self.complete = n > 0 and n == state.total
         self:RefreshTheme()
-        progress:SetShown(n > 0 and not state.loading)
-        progress:SetWidth(math.max(1,W*n/math.max(1,state.total)))
+        done:SetText(state.loading and "…" or tostring(n))
+        total:SetText(state.loading and "" or tostring(state.total))
+        rule:SetShown(not state.loading)
+        self.ratio = not state.loading and n/math.max(1,state.total) or 0
+        meter()
     end
     function bar:RefreshTheme()
+        if self.side then sky:Hide() end
         count:SetTextColor(unpack(self.complete and c.mint or c.white))
+        done:SetTextColor(unpack(self.complete and c.mint or c.white))
     end
     function bar:Place()
         local scale = db.scalePercent/100
         self:SetScale(scale)
         -- Legacy top-left offsets counted downward from the top.
         local anchor = db.drawerAnchor or "TOPLEFT"
-        local y = db.drawerAnchor and db.drawerY or -(db.drawerY or (H+opts.slot*(H+12)))
+        local dock = db.drawerDock or anchor
+        self.side = opts.sideDrawers and (dock=="LEFT" or dock=="RIGHT") and dock or nil
+        local side = self.side~=nil
+        local width,height = side and sw or W,side and sh or H
+        self:SetSize(width,height)
+        outline:SetSize(width+2*m.frame,height+2*m.frame)
+        plate:SetSize(width,height)
+        sky:SetShown(not side and ui.theme.drawerBackground~=nil)
+        trim:SetShown(not side)
+        brand:SetShown(not side)
+        count:SetShown(not side)
+        rail:SetShown(side)
+        settings:SetPoint("TOPLEFT",side and (sw-B)/2 or gearX,side and (2*B+m.sideBottom-sh) or 0)
+        toggle:SetPoint("TOPLEFT",side and (sw-B)/2 or W-B-1,side and (B+m.sideBottom-sh) or 0)
+        local y = db.drawerAnchor and (db.drawerY or 0) or -(db.drawerY or (H+opts.slot*(H+12)))
         self:ClearAllPoints()
-        self:SetPoint(anchor,UIParent,anchor,(db.drawerX or 42)/scale,y/scale)
+        if side then
+            local limit = math.max(0,(UIParent:GetHeight()/scale-sh)/2)
+            self:SetPoint(self.side,UIParent,self.side,0,math.max(-limit,math.min(limit,y/scale)))
+        else
+            self:SetPoint(anchor,UIParent,anchor,(db.drawerX or 42)/scale,y/scale)
+        end
         local below = self:GetBottom()
         local above = UIParent:GetHeight()/scale-self:GetTop()
-        self.growsUp = below < 600 and above > below
-        self.room = self.growsUp and above or below
+        self.growsUp = not side and (dock=="BOTTOM" or (below < 600 and above > below))
+        self.room = side and UIParent:GetHeight()/scale or (self.growsUp and above or below)
+        meter()
         self:PointChevron(self.expanded,true)
     end
     bar:SetScript("OnDragStart",function(self) self:StartMoving() end)
     bar:SetScript("OnDragStop",function(self)
         self:StopMovingOrSizing()
         db.drawerAnchor,db.drawerX,db.drawerY = UI.snap(self)
+        local a = db.drawerAnchor
+        -- Corners use the horizontal edge so the panel grows up or down.
+        db.drawerDock = a:match("^TOP") or a:match("^BOTTOM") or (a~="CENTER" and a or nil)
         self:SetUserPlaced(false)
         layout()
     end)
@@ -152,12 +210,21 @@ function UI.new(opts,db)
     local position
     local bar = drawerBar(ui,opts,db,function()
         position()
-        if f:IsShown() and not f:IsDeparting() then opts.redraw() end
+        if f:IsShown() and not closing and not f:IsDeparting() then opts.redraw() end
     end,function()
         if f:IsShown() and not f:IsDeparting() and not closing then
             slideDrawer(f:GetHeight(),0)
         else opts.open(1) end
     end)
+    local function alignSide()
+        if not drawer or not bar.side then return end
+        local cy = bar:GetBottom()+bar:GetHeight()/2
+        local half = f:GetHeight()/2
+        local highest = UIParent:GetHeight()/db.scalePercent*100-half
+        local y = math.max(half,math.min(cy,highest))
+        f:SetPoint(bar.side,bar,bar.side=="LEFT" and "RIGHT" or "LEFT",0,y-cy)
+    end
+    f:SetScript("OnSizeChanged",alignSide)
     position = function()
         -- Saved offsets are UIParent units even when the panel is scaled.
         local anchor, scale = db.anchor or "LEFT", f:GetScale()
@@ -165,7 +232,8 @@ function UI.new(opts,db)
         f:SetClampedToScreen(not drawer)
         if drawer then
             bar:Place()
-            if bar.growsUp then f:SetPoint("BOTTOM",bar,"TOP",0,0)
+            if bar.side then alignSide()
+            elseif bar.growsUp then f:SetPoint("BOTTOM",bar,"TOP",0,0)
             else f:SetPoint("TOP",bar,"BOTTOM",0,0) end
         else
             f:SetPoint(anchor, UIParent, anchor, (db.x or (42+opts.slot*40))/scale, (db.y or (32-opts.slot*40))/scale)
@@ -227,6 +295,9 @@ function UI.new(opts,db)
     end
     local function restore()
         local interrupted = reveal
+        if closing and reveal and bar.side then
+            interrupted = {from=0, t=0, width=f:GetWidth(), alpha=body:GetAlpha()}
+        end
         if reveal then
             reveal = nil
             body:ClearAllPoints()
@@ -234,6 +305,7 @@ function UI.new(opts,db)
             body:SetAlpha(1)
         end
         closing = false
+        f:SetWidth(W)
         f:SetScript("OnUpdate",nil)
         f:SetClipsChildren(false)
         if not f:IsDeparting() then return interrupted end
@@ -249,9 +321,16 @@ function UI.new(opts,db)
     local function showPage()
         local t = reveal.t
         local eased = t*t*(3-2*t)
-        f:SetHeight(math.max(1,reveal.from+(reveal.to-reveal.from)*eased))
         body:SetAlpha(eased)
-        body:SetPoint("TOPLEFT",0,(bar.growsUp and -1 or 1)*m.pageInset*(1-eased))
+        if bar.side and reveal.from==0 then
+            local start = reveal.width or 0
+            f:SetSize(math.max(1,start+(W-start)*eased),reveal.to)
+            if reveal.alpha then body:SetAlpha(reveal.alpha+(1-reveal.alpha)*eased) end
+            body:SetPoint(bar.side=="LEFT" and "TOPRIGHT" or "TOPLEFT",0,0)
+        else
+            f:SetSize(W,math.max(1,reveal.from+(reveal.to-reveal.from)*eased))
+            body:SetPoint("TOPLEFT",0,(bar.growsUp and -1 or 1)*m.pageInset*(1-eased))
+        end
     end
     function f:SetPageHeight(height)
         if closing then return end
@@ -271,8 +350,8 @@ function UI.new(opts,db)
     end
     function f:Reveal(from)
         if not drawer or closing or self:IsDeparting() then return end
-        local resumed = type(from)=="table"
-        reveal = {from=resumed and from.from or from, to=f:GetHeight(), t=resumed and from.t or 0}
+        reveal = type(from)=="table" and from or {from=from,t=0}
+        reveal.to = f:GetHeight()
         body:ClearAllPoints()
         body:SetSize(W,reveal.to)
         self:SetClipsChildren(true)
@@ -280,9 +359,21 @@ function UI.new(opts,db)
         self:SetScript("OnUpdate",pageStep)
     end
     slideDrawer = function(from,to,shifts)
+        if bar.side and drawer and not shifts and from==0 and to>0 then
+            f:Reveal(0)
+            return
+        end
         if reveal and to~=0 then restore() end
         closing = to == 0
         if closing then bar:PointChevron(false) end
+        local lateral = closing and bar.side
+        local width = f:GetWidth()
+        if lateral then
+            reveal = reveal or {from=0,to=from,t=1}
+            body:ClearAllPoints()
+            body:SetSize(W,from)
+            body:SetPoint(bar.side=="LEFT" and "TOPRIGHT" or "TOPLEFT",0,0)
+        end
         local t = 0
         local chrome = shifts and to-f.viewport:GetHeight()
         f:SetClipsChildren(true)
@@ -291,7 +382,8 @@ function UI.new(opts,db)
         f:SetScript("OnUpdate",function(_,elapsed)
             t = ramp(t+elapsed/.2)
             local left = (1-t)^3
-            f:SetHeight(math.max(1,to+(from-to)*left))
+            if lateral then f:SetWidth(math.max(1,width*left))
+            else f:SetHeight(math.max(1,to+(from-to)*left)) end
             if shifts then
                 f.viewport:SetHeight(f:GetHeight()-chrome)
                 for _,s in ipairs(shifts) do s.obj:SetPoint("TOPLEFT",0,-s.y-s.delta*left) end
@@ -329,7 +421,8 @@ function UI.new(opts,db)
             card:Fly(t)
             local lift = ramp((t-1.8)/.28)
             if drawer and lift > 0 then
-                f:SetHeight(math.max(1,card:GetHeight()*(1-lift*lift)))
+                if bar.side then f:SetWidth(math.max(1,card:GetWidth()*(1-lift*lift)))
+                else f:SetHeight(math.max(1,card:GetHeight()*(1-lift*lift))) end
             elseif lift > 0 then
                 f:SetPoint("CENTER",UIParent,"BOTTOMLEFT",x,y+66*lift*lift)
                 f:SetAlpha(1-lift*lift)
@@ -477,7 +570,7 @@ function UI.new(opts,db)
     end)
     UI.attachList(f,db)
     function f:ResetPosition()
-        if drawer then db.drawerAnchor,db.drawerX,db.drawerY = nil,nil,nil
+        if drawer then db.drawerAnchor,db.drawerX,db.drawerY,db.drawerDock = nil,nil,nil,nil
         else db.x, db.y, db.anchor = nil, nil, nil end
         position()
     end
