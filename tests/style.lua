@@ -155,6 +155,34 @@ panel:Animate(function(parent)
 end,"Взлёт разрешён")
 assert(subtitle.font==panel.theme.fonts.body)
 panel:Restore()
+-- Changing vector policy redraws an existing host without changing its theme.
+panel:SetTheme("DRUID:art")
+panel:SetVectorArtwork(true)
+panel:Show()
+local accepted,total=panel:VectorStatus()
+assert(panel.options.vectorArt and accepted==0 and total>0)
+panel:SetVectorArtwork(true)
+assert(select(2,panel:VectorStatus())==total)
+local reject=true
+for part in pairs(panel.ui.parts) do
+    part.SetSVG=function() return true end
+    part.ClearSVG=function() end
+    if reject and part:IsVisible() then
+        part.SetSVG=function() return false end
+        reject=false
+    end
+end
+panel:SetVectorArtwork(false)
+panel:SetVectorArtwork(true)
+local partial,all=panel:VectorStatus()
+assert(all==total and partial==total-1)
+for part in pairs(panel.ui.parts) do part.SetSVG=function() return true end end
+panel:SetTheme("ROGUE:art")
+assert(panel:VectorStatus()==total)
+panel:SetVectorArtwork(false)
+assert(not panel.options.vectorArt and panel:VectorStatus()==0)
+panel:SetTheme("default")
+assert(select(2,panel:VectorStatus())==0)
 panel:SetTheme("fms")
 -- Decorative line keys follow visible checklist rows, not evenly spaced slots.
 panel:SetDrawer(false)

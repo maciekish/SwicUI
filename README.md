@@ -156,6 +156,13 @@ repaint host content when visible, and draw on open as usual. Use
 an unknown saved ID renders Default and an invalid selection returns false.
 To follow the character, select the second return value of `UnitClass("player")`.
 
+Artistic borders use textures by default. Pass `vectorArt=true` to opt in
+or call `window:SetVectorArtwork(true)` on each window. A missing API or
+rejected file falls back to its matching texture. Pass `false` to switch
+back immediately. `window:VectorStatus()` returns two counts: the visible
+border pieces accepted by the client's SVG loader, and the visible total.
+It excludes theme picker samples. These counts do not measure sharpness.
+
 When designing a new preset, define its palette, title face, ornaments and
 artwork in Themes.lua. The shared metrics grid sets margins, padding and
 dimensions in design units so switching does not move a panel. The client

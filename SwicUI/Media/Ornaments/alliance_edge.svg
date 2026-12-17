@@ -1,0 +1,16 @@
+<svg width="512" height="128" viewBox="0 0 144 32" preserveAspectRatio="none"
+        xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+        <g stroke-linejoin="round" stroke-linecap="round"><path fill="#19141b" d="M0 26H144V32H0Z"/><defs>
+  <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffe7a0"/><stop offset=".32" stop-color="#bf8734"/><stop offset=".72" stop-color="#4b2a1b"/><stop offset="1" stop-color="#bf8734"/></linearGradient>
+  <linearGradient id="blue" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="#4681c4"/><stop offset=".48" stop-color="#153e7d"/><stop offset="1" stop-color="#081d48"/></linearGradient>
+  <linearGradient id="glow" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff9c2"/><stop offset=".4" stop-color="#f6ca54"/><stop offset="1" stop-color="#4b2a1b"/></linearGradient>
+</defs><path d="M0 15H144V32H0Z" fill="#10121b"/><path d="M0 17H144V28H0Z" fill="url(#metal)"/><path d="M0 17H144" stroke="#ffe7a0" stroke-width="1.4"/><path d="M0 27H144V32H0Z" fill="#4b2a1b"/><path d="M0 28H144" stroke="#10121b" stroke-width="2"/>
+      <g stroke="#101b31" stroke-width="2" stroke-linejoin="round">
+        <path d="M7 15L18 7Q34 13 49 8L57 15 50 25Q32 21 17 27L19 21 7 24Z" fill="url(#blue)"/>
+        <path d="M137 15L126 7Q110 13 95 8L87 15 94 25Q112 21 127 27L125 21 137 24Z" fill="url(#blue)"/>
+        <path d="M14 14Q33 17 51 12 M130 14Q111 17 93 12" fill="none" stroke="#d5a841" stroke-width="1.4"/>
+        <path d="M44 24Q50 19 54 20L51 15 55 10 59 12 62 7 67 9 70 5 75 8 79 5 82 10 87 8 90 13 94 13 92 18Q97 20 100 24L91 27H52Z" fill="url(#metal)"/>
+        <path d="M58 19L62 15 61 11 67 13 72 10 77 13 83 11 82 15 86 19 83 25 72 28 61 25Z" fill="#77501e"/>
+        <path d="M63 16L68 17 72 14 76 17 81 16 79 22 75 22 72 26 69 22 65 22Z" fill="#f9d870"/>
+      </g><path d="M66 19h3m6 0h3 M70 22l2 1 2-1" fill="none" stroke="#382317" stroke-width="1.5" stroke-linecap="round"/>
+      <path d="M50 24Q38 19 24 22 M94 24Q106 19 120 22 M57 13l4 2 M87 13l-4 2" fill="none" stroke="#ffe9a2" stroke-width="1.2"/></g></svg>

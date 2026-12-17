@@ -681,6 +681,21 @@ function UI.new(opts,db)
 
 
     f.theme = theme
+    function f:VectorStatus()
+        local svg,total = 0,0
+        for part in pairs(ui.parts) do
+            if part:IsVisible() then
+                total=total+1
+                if part.hasVector then svg=svg+1 end
+            end
+        end
+        return svg,total
+    end
+    function f:SetVectorArtwork(enabled)
+        opts.vectorArt = enabled
+        ui.restyle()
+        if self:IsShown() and not closing and not self:IsDeparting() then opts.redraw() end
+    end
     function f:SetTheme(id)
         if not UI.hasTheme(id) then return false end
         db.theme = id

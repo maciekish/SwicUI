@@ -88,6 +88,24 @@ class ReleaseTests(unittest.TestCase):
                 self.assertEqual(archive.read("Demo/Main.lua"), b"-- committed")
             Path("Demo/Main.lua").write_text("-- committed")
 
+    def test_restrict_vector_and_audio_assets(self):
+        for name, valid, invalid in (("SwicUI", "Ornaments/DRUID_edge.svg", "Script.svg"),
+                                      ("SwicPreflight", "Classic.ogg", "Other.ogg")):
+            folder = Path(name) / "Media"
+            (folder / "Ornaments").mkdir(parents=True)
+            (folder.parent / (name+".toc")).write_text("## Interface: 16001\n## Version: 1.0.0\n")
+            (folder / valid).write_bytes(b"media")
+            git("add", name)
+            self.commit("Allow", "Try illustrated borders")
+            out = Path("ok-"+name)
+            package(name,"v1.0.0",out)
+            self.assertTrue(list(out.glob("*.zip")))
+            (folder / invalid).write_bytes(b"wrong")
+            git("add", name)
+            self.commit("Reject", "Try illustrated borders")
+            with self.assertRaisesRegex(ValueError,"Unexpected addon file"):
+                package(name,"v1.0.0",Path("bad-"+name))
+
     def test_reject_another_game_flavor(self):
         self.toc.write_text(self.toc.read_text().replace("16001","120001"))
         self.commit("fix: wrong interface")

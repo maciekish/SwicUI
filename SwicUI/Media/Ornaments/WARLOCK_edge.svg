@@ -1,0 +1,12 @@
+<svg width="512" height="128" viewBox="0 0 144 32" preserveAspectRatio="none"
+        xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+        <g stroke-linejoin="round" stroke-linecap="round"><path fill="#19141b" d="M0 26H144V32H0Z"/><defs>
+ <linearGradient id="w-rail" x2="0" y2="1"><stop stop-color="#68617a"/><stop offset=".25" stop-color="#302938"/><stop offset=".7" stop-color="#171320"/><stop offset="1" stop-color="#090b0d"/></linearGradient>
+ <linearGradient id="w-horn" x2=".3" y2="1"><stop stop-color="#9d879b"/><stop offset=".3" stop-color="#4a394e"/><stop offset="1" stop-color="#11111a"/></linearGradient>
+ <linearGradient id="w-fire" x2="0" y2="1"><stop stop-color="#caff80"/><stop offset=".45" stop-color="#6cd149"/><stop offset="1" stop-color="#216436"/></linearGradient>
+ <linearGradient id="w-skull" x2="0" y2="1"><stop stop-color="#d3b6e4"/><stop offset="1" stop-color="#72508c"/></linearGradient>
+</defs>
+ <path d="M0 17H144V32H0Z" fill="url(#w-rail)"/><path d="M0 17H144 M0 27H144" stroke="#09090e" stroke-width="2"/><path d="M0 19H144" stroke="#9e8a9c" opacity=".55"/>
+ <path d="M5 23Q24 22 34 7Q35 20 26 24Q43 23 57 4Q55 20 44 27L21 29Z" fill="url(#w-horn)" stroke="#09090f" stroke-width="2" stroke-linejoin="round"/><path d="M12 24Q25 21 32 12 M30 25Q45 22 54 9" fill="none" stroke="#bc9eb4" opacity=".7"/><path d="M43 25Q38 20 44 15Q44 20 48 19Q52 17 51 10Q61 18 56 25Z" fill="url(#w-fire)" stroke="#1b3524" stroke-width="1"/><path d="M48 25Q47 21 51 19Q50 23 53 25" fill="#dbff9e"/><g transform="translate(144 0) scale(-1 1)"><path d="M5 23Q24 22 34 7Q35 20 26 24Q43 23 57 4Q55 20 44 27L21 29Z" fill="url(#w-horn)" stroke="#09090f" stroke-width="2" stroke-linejoin="round"/><path d="M12 24Q25 21 32 12 M30 25Q45 22 54 9" fill="none" stroke="#bc9eb4" opacity=".7"/><path d="M43 25Q38 20 44 15Q44 20 48 19Q52 17 51 10Q61 18 56 25Z" fill="url(#w-fire)" stroke="#1b3524" stroke-width="1"/><path d="M48 25Q47 21 51 19Q50 23 53 25" fill="#dbff9e"/></g>
+ <path d="M58 9Q72 0 86 9L84 20 80 22 79 28 65 28 64 22 60 20Z" fill="url(#w-skull)" stroke="#100d1b" stroke-width="2"/><path d="M62 13L69 14 68 19 63 18Z M82 13L75 14 76 19 81 18Z" fill="#14101d"/><path d="M64 15L68 16 M80 15L76 16" stroke="#91f866" stroke-width="1.8"/><path d="M72 18L69 22H75Z M67 24V28 M72 24V28 M77 24V28" fill="#282033" stroke="#3d2b49" stroke-width="1"/>
+ <path d="M0 30H144V32H0Z" fill="#090b0d"/><path d="M0 28.5H144" stroke="#887787" opacity=".65"/></g></svg>

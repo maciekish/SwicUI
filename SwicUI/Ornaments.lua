@@ -13,13 +13,29 @@ local points = {"TOPLEFT","TOPRIGHT","BOTTOMLEFT","BOTTOMRIGHT"}
 local coords = {{0,1,0,1},{1,0,0,1},{0,1,1,0},{1,0,1,0}}
 
 -- The painter owns and reuses its regions for the lifetime of the host frame.
-local function material(part,id,suffix)
-    if part.material==id then return end
-    part.material=id
-    part:SetTexture(UI.media.."Ornaments\\"..id..suffix)
+-- Keep selection local to this host. Other addons opt in independently.
+-- SetSVG returns success; absent APIs and unsupported files keep the TGA.
+local function material(part,id,suffix,opts,parts)
+    if parts then parts[part]=true end
+    local vector = opts and opts.vectorArt or false
+    if part.material==id and part.requestedSVG==vector then return end
+    local path = UI.media.."Ornaments\\"..id..suffix
+    part.material,part.requestedSVG = id,vector
+    if part.hasVector then
+        part:ClearSVG()
+        part.hasVector = nil
+    end
+    if vector and part.SetSVG and part.ClearSVG then
+        local ok,loaded = pcall(part.SetSVG,part,path..".svg")
+        if ok and loaded then
+            part.hasVector=true
+            return
+        end
+    end
+    part:SetTexture(path)
 end
 
-function UI.ornaments(frame,kind)
+function UI.ornaments(frame,kind,opts,parts)
     local rims, corners, segments = nil, nil, {}
     local active, definition, depth, accent
     local function resize()
@@ -29,7 +45,7 @@ function UI.ornaments(frame,kind)
         local size = thick*2
         for i,corner in ipairs(corners) do
             corner:SetSize(size,size)
-            material(corner,definition,"")
+            material(corner,definition,"",opts,parts)
             corner:SetTexCoord(unpack(coords[i]))
             corner:SetShown(frame.joinEdge~=(i<=2 and 1 or 2))
         end
@@ -66,7 +82,7 @@ function UI.ornaments(frame,kind)
                 if simple then
                     part:SetColorTexture(accent[1],accent[2],accent[3],.67)
                 else
-                    material(part,definition,horizontal and "_edge" or "_vertical")
+                    material(part,definition,horizontal and "_edge" or "_vertical",opts,parts)
                     -- Clip rather than squeeze a motif into a narrow rail.
                     -- Keep the opaque return on the glass side when mirroring.
                     local crop = count==1 and math.max(0,.5-length/(thick*6)) or 0

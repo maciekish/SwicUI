@@ -76,7 +76,7 @@ def package(addon, tag, output, published=None):
         for member in archive:
             if member.isdir():
                 continue
-            if not member.isfile() or not re.fullmatch(r"[\w/-]+\.(lua|toc|tga|ttf)|[\w/-]+-OFL\.txt|SwicUI/Media/BoeingCDU-GPL\.txt", member.name):
+            if not member.isfile() or not re.fullmatch(r"[\w/-]+\.(lua|toc|tga|ttf)|[\w/-]+-OFL\.txt|SwicUI/Media/Ornaments/[A-Za-z_]+\.svg|SwicPreflight/Media/(?:Classic|Soft|Short)\.ogg|SwicUI/Media/BoeingCDU-GPL\.txt", member.name):
                 raise ValueError(f"Unexpected addon file: {member.name}")
             files[member.name] = archive.extractfile(member).read()
 

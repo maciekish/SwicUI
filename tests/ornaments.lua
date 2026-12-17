@@ -121,3 +121,52 @@ for _,join in ipairs({1,2}) do
         end
     end
 end
+
+-- Standalone hosts keep the texture path by default. A host can switch the
+-- same pooled regions live, with a bounded per-host fallback on client errors.
+local opt = {}
+local pane = CreateFrame("Frame",nil,UIParent)
+pane:SetSize(400,200)
+local draw = UI.ornaments(pane,"window",opt)
+draw(style)
+local loads=0
+for _,part in ipairs(children(pane)) do
+    assert(part:GetTexture())
+    part.SetSVG=function(self,path)
+        loads=loads+1
+        self.svg=path
+        self.uv=nil -- simulate a client resetting UVs on asset load
+        return true
+    end
+    part.ClearSVG=function(self) self.svg=nil end
+end
+opt.vectorArt=true
+draw(style)
+assert(loads==#children(pane) and loads>4,"no vectors loaded")
+for _,part in ipairs(children(pane)) do
+    assert(part.svg:match("parchment[%w_]*%.svg$"))
+    assert(part.uv and #part.uv==4, "loading SVG erased corner or rail orientation")
+end
+pane:SetSize(401,201)
+draw(style)
+assert(loads==#children(pane),"resize reparsed SVG")
+opt.vectorArt=false
+draw(style)
+for _,part in ipairs(children(pane)) do
+    assert(not part.svg and part:GetTexture():match("parchment[%w_]*$"),"texture restoration")
+end
+opt.vectorArt=true
+local a,b=unpack(children(pane))
+a.SetSVG=function() return false end
+b.SetSVG=function() error("unsupported") end
+draw(UI.variants.DRUID)
+assert(not a.hasVector and not b.hasVector and a:GetTexture():find("DRUID") and b:GetTexture():find("DRUID"))
+local before=loads
+draw(UI.variants.DRUID)
+assert(loads==before)
+local unsupported = {}
+local plain = CreateFrame("Frame",nil,UIParent)
+plain:SetSize(400,200)
+unsupported.vectorArt=true
+UI.ornaments(plain,"window",unsupported)(style)
+assert(not children(plain)[1].hasVector and children(plain)[1]:GetTexture())

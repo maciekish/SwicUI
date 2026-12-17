@@ -66,8 +66,10 @@ function UI.widgets(opts,theme)
         return t
     end
 
+    -- Scope diagnostics to this host's real borders; picker cells are samples.
+    local parts = {}
     local function bezel(frame,kind)
-        local paint = UI.ornaments(frame,kind)
+        local paint = UI.ornaments(frame,kind,opts,parts)
         decorations[#decorations+1] = paint
         paint(theme)
         return paint
@@ -237,7 +239,7 @@ function UI.widgets(opts,theme)
         for _,paint in ipairs(decorations) do paint(theme) end
         resize()
     end
-    return {theme=theme, readout=readout, restyle=restyle, backdrop=backdrop, corners=corners, bezel=bezel, place=place, fill=fill, art=art, label=label, symbol=symbol, logo=logo,
+    return {theme=theme, parts=parts, readout=readout, restyle=restyle, backdrop=backdrop, corners=corners, bezel=bezel, place=place, fill=fill, art=art, label=label, symbol=symbol, logo=logo,
             button=button, input=input, minimap=minimapButton, resize=resize}
 end
 

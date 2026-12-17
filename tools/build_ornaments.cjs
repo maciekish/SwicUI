@@ -11,6 +11,7 @@ function save(name, w, h, viewBox, layers) {
     const svg = `<svg width="${w}" height="${h}" viewBox="${viewBox}" preserveAspectRatio="none"
         xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
         <g stroke-linejoin="round" stroke-linecap="round">${layers}</g></svg>`
+    writeFileSync(join(output,name+'.svg'),svg)
     const pixels = new Resvg(svg, {font:{loadSystemFonts:false}}).render().pixels
     const tga = Buffer.alloc(18 + w*h*4)
     tga[2] = 2; tga.writeUInt16LE(w,12); tga.writeUInt16LE(h,14)

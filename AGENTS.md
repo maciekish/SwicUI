@@ -56,3 +56,5 @@ Read the applicable local coding rules, this guide and the consuming code first.
 
 Keep lessons short and add a regression test. A zero-row flat group still
 needs a positive viewport. A shrinking viewport excludes the tabs and footer.
+Apply texture coordinates after asset changes. Check inner corner joins on
+short bars and count only visible border parts when testing SVG fallback.

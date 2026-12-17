@@ -1,0 +1,12 @@
+<svg width="256" height="256" viewBox="0 0 64 64" preserveAspectRatio="none"
+        xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+        <g stroke-linejoin="round" stroke-linecap="round"><path fill="#19141b" d="M26 26H64V32H32V64H26Z"/><defs><linearGradient id="brass" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff6ba"/><stop offset="0.25" stop-color="#f4c166"/><stop offset="0.5" stop-color="#af6925"/><stop offset="0.75" stop-color="#efb859"/><stop offset="1" stop-color="#713411"/></linearGradient><radialGradient id="jewel" cx=".32" cy=".26" r=".76"><stop offset="0" stop-color="#c7faff"/><stop offset="0.3333333333333333" stop-color="#3aafcd"/><stop offset="0.6666666666666666" stop-color="#164380"/><stop offset="1" stop-color="#080e31"/></radialGradient>
+<linearGradient id="midnight" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#518193"/><stop offset="0.5" stop-color="#22445d"/><stop offset="1" stop-color="#0d1727"/></linearGradient>
+<path id="star" d="M0-10L2-2L8 0L2 2L0 10L-2 2L-8 0L-2-2Z" stroke="#482a11" stroke-width="1" fill="#fff6b9"/>
+<g id="rose">
+<circle r="18" fill="url(#midnight)" stroke="#321b12" stroke-width="5"/>
+<circle r="18" fill="none" stroke="url(#brass)" stroke-width="3"/>
+<circle r="13" stroke="#b89857" stroke-width="2" fill="none" stroke-dasharray="1 3"/>
+<g transform="rotate(0)"><path d="M-5-4L0-23L5-4L0 0Z" fill="url(#brass)" stroke="#40200f"/><path d="M-5-4L0-23L0 0Z" fill="#ffecb5"/></g><g transform="rotate(90)"><path d="M-5-4L0-23L5-4L0 0Z" fill="url(#brass)" stroke="#40200f"/><path d="M-5-4L0-23L0 0Z" fill="#ffecb5"/></g><g transform="rotate(180)"><path d="M-5-4L0-23L5-4L0 0Z" fill="url(#brass)" stroke="#40200f"/><path d="M-5-4L0-23L0 0Z" fill="#ffecb5"/></g><g transform="rotate(270)"><path d="M-5-4L0-23L5-4L0 0Z" fill="url(#brass)" stroke="#40200f"/><path d="M-5-4L0-23L0 0Z" fill="#ffecb5"/></g>
+<circle r="5" fill="url(#jewel)" stroke="#f4c577" stroke-width="2"/></g></defs><path d="M64 18Q16 4 18 64H31Q26 25 64 31" stroke="#201822" stroke-width="2" fill="url(#midnight)"/>
+<path d="M64 17Q11 8 17 64M64 27Q22 21 27 64" stroke="url(#brass)" stroke-width="3" fill="none"/><use xlink:href="#rose" transform="translate(24 24) rotate(-12) scale(0.99)"/><use xlink:href="#star" transform="translate(51 21) rotate(12) scale(0.68)"/><use xlink:href="#star" transform="translate(21 52) rotate(4) scale(0.68)"/></g></svg>
