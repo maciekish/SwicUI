@@ -6,7 +6,7 @@ import subprocess
 from io import BytesIO
 from pathlib import Path
 from tarfile import open as open_tar
-from zipfile import ZipFile, ZipInfo
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 
 VERSION = re.compile(r"v(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){2}(?:-(?:alpha|beta|rc)\.[1-9]\d*)?", re.ASCII)
@@ -96,13 +96,13 @@ def package(addon, tag, output, published=None):
     metadata = {"name": addon, "version": tag[1:], "filename": filename, "nolib": False,
                 "metadata": [{"flavor": "forever", "interface": interface}]}
     output.mkdir(parents=True, exist_ok=False)
-    # A fixed timestamp, ordering, mode and uncompressed bytes give reproducible ZIPs.
+    # Fix metadata and compression level so the theme atlases travel as a small ZIP.
     with ZipFile(output / filename, "x") as archive:
         for path, content in sorted(files.items()):
             info = ZipInfo(path)
             info.create_system = 3
             info.external_attr = 0o100644 << 16
-            archive.writestr(info, content)
+            archive.writestr(info, content, compress_type=ZIP_DEFLATED, compresslevel=6)
     (output / "release.json").write_text(json.dumps({"releases": [metadata]}) + "\n", encoding="utf-8")
     (output / "notes.md").write_text(notes, encoding="utf-8")
     return notes

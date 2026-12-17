@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-from zipfile import ZipFile
+from zipfile import ZIP_DEFLATED, ZipFile
 
 from release import git, package, previous_tag, whats_changed
 
@@ -82,6 +82,8 @@ class ReleaseTests(unittest.TestCase):
             path = out / data["filename"]
             self.assertEqual(path.read_bytes(), (Path("again") / path).read_bytes())
             with ZipFile(path) as archive:
+                self.assertTrue(all(f.compress_type == ZIP_DEFLATED for f in archive.infolist()))
+                self.assertIsNone(archive.testzip())
                 self.assertEqual(archive.namelist(), ["Demo/Demo.toc", "Demo/Main.lua"])
                 self.assertEqual(archive.read("Demo/Main.lua"), b"-- committed")
             Path("Demo/Main.lua").write_text("-- committed")

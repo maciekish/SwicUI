@@ -137,3 +137,15 @@ for _,id in ipairs({"DRUID:art","fms","default:art"}) do
     end
     assert(n==2)
 end
+panel:SetDrawer(false)
+display()
+panel:Layout(1,false,"Remaining")
+local subtitle = assert(wow.find(function(o) return o.text=="Remaining" end))
+assert(subtitle.font==panel.theme.fonts.small)
+panel:Animate(function(parent)
+    local card=CreateFrame("Frame",nil,parent)
+    function card:Start() self:Show() end
+    return card
+end,"Взлёт разрешён")
+assert(subtitle.font==panel.theme.fonts.body)
+panel:Restore()
