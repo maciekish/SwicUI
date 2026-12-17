@@ -95,6 +95,9 @@ class ReleaseTests(unittest.TestCase):
             (folder / "Ornaments").mkdir(parents=True)
             (folder.parent / (name+".toc")).write_text("## Interface: 16001\n## Version: 1.0.0\n")
             (folder / valid).write_bytes(b"media")
+            if name == "SwicPreflight":
+                for cue in ("Soft", "Harp", "Crystal", "Forge"):
+                    (folder / (cue + ".ogg")).write_bytes(b"sound")
             git("add", name)
             self.commit("Allow", "Try illustrated borders")
             out = Path("ok-"+name)
@@ -105,6 +108,18 @@ class ReleaseTests(unittest.TestCase):
             self.commit("Reject", "Try illustrated borders")
             with self.assertRaisesRegex(ValueError,"Unexpected addon file"):
                 package(name,"v1.0.0",Path("bad-"+name))
+
+    def test_missing_reminder_audio(self):
+        folder = Path("SwicPreflight")
+        folder.mkdir()
+        (folder / "SwicPreflight.toc").write_text("## Interface: 16001\n## Version: 1.0.0\nSettings.lua\n")
+        (folder / "Settings.lua").write_text('local sounds = {classic="Classic", harp="Harp"}\n')
+        (folder / "Media").mkdir()
+        (folder / "Media/Classic.ogg").write_bytes(b"sound")
+        git("add", str(folder))
+        self.commit("Add sound settings", "Select a sound")
+        with self.assertRaisesRegex(ValueError, "Harp.ogg"):
+            package("SwicPreflight", "v1.0.0", Path("missing"))
 
     def test_reject_another_game_flavor(self):
         self.toc.write_text(self.toc.read_text().replace("16001","120001"))

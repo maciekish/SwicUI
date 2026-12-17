@@ -76,7 +76,7 @@ def package(addon, tag, output, published=None):
         for member in archive:
             if member.isdir():
                 continue
-            if not member.isfile() or not re.fullmatch(r"[\w/-]+\.(lua|toc|tga|ttf)|[\w/-]+-OFL\.txt|SwicPreflight/Media/(?:Classic|Soft|Short)\.ogg|SwicUI/Media/BoeingCDU-GPL\.txt", member.name):
+            if not member.isfile() or not re.fullmatch(r"[\w/-]+\.(lua|toc|tga|ttf)|[\w/-]+-OFL\.txt|SwicPreflight/Media/(?:Classic|Soft|Short|Harp|Crystal|Forge)\.ogg|SwicUI/Media/BoeingCDU-GPL\.txt", member.name):
                 raise ValueError(f"Unexpected addon file: {member.name}")
             files[member.name] = archive.extractfile(member).read()
 
@@ -90,6 +90,14 @@ def package(addon, tag, output, published=None):
     for line in toc:
         if line.strip() and not line.startswith("#") and addon + "/" + line.strip().replace("\\", "/") not in files:
             raise ValueError(f"Missing TOC file: {line}")
+
+    if addon == "SwicPreflight":
+        settings = files.get("SwicPreflight/Settings.lua", b"").decode("utf-8-sig")
+        catalog = re.search(r"local sounds\s*=\s*\{([^}]+)\}", settings)
+        if catalog:
+            for cue in re.findall(r'"(\w+)"', catalog[1]):
+                if f"SwicPreflight/Media/{cue}.ogg" not in files:
+                    raise ValueError(f"Missing reminder sound: {cue}.ogg")
 
     notes = whats_changed(previous_tag(tag, published))
     filename = f"{addon}-{tag[1:]}-forever.zip"
