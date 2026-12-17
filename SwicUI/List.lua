@@ -60,8 +60,26 @@ function UI.attachList(f,db)
         f:SetHousingRows(keys)
     end
 
+    -- Only the live pool owns actions. A folded section or a completion may
+    -- also be painting a non-interactive copy of exactly the same row.
+    local function bindActions()
+        if not opts.bindAction or not f:IsVisible() then return end
+        local bottom = offset+viewport:GetHeight()
+        for _,row in ipairs(rows) do
+            local b = row.action
+            if b.actionTexture and b.actionTexture:IsVisible() then
+                local top = row.bottom-H+6
+                if top>=offset and top+b:GetHeight()<=bottom then
+                    opts.bindAction(b,row.data)
+                end
+            end
+        end
+    end
+    f:HookScript("OnShow",bindActions)
+
     local function scrollTo(value,layout)
         if not layout and cancelTransition then cancelTransition() end
+        local previous = offset
         offset = math.min(limit, math.max(0,value))
         viewport:SetVerticalScroll(offset)
         local bottom = offset+viewport:GetHeight()
@@ -79,6 +97,7 @@ function UI.attachList(f,db)
         f:RefreshHousingRows()
         thumb:ClearAllPoints()
         thumb:SetPoint("TOP",0,limit > 0 and -travel*offset/limit or 0)
+        if not layout and previous~=offset then bindActions() end
     end
     local function cursor()
         local top = track:GetTop()
@@ -221,12 +240,38 @@ function UI.attachList(f,db)
         return x
     end
 
+    local function idle(b)
+        b.actionTexture:SetAlpha(b.disabled and 1 or (1+f.theme.disabledAlpha)/2)
+    end
+    local function actionPicture(b,texture)
+        if texture and not b.actionTexture then
+            b.actionTexture = place(b:CreateTexture(nil,"ARTWORK"),2,6,18,18)
+            b:HookScript("OnEnter",function(self) self.actionTexture:SetAlpha(1) end)
+            b:HookScript("OnLeave",idle)
+        end
+        local image = b.actionTexture
+        if not image then return false end
+        if texture and image:SetTexture(texture)~=false then
+            local crop = m.imageCrop
+            image:SetTexCoord(crop,1-crop,crop,1-crop)
+            idle(b)
+            image:Show()
+            return true
+        end
+        image:Hide()
+        image:SetTexture(nil)
+        return false
+    end
     local function actions(r,view,enabled)
         local icon = enabled and actionIcons[view.actionIcon]
+        local texture = enabled and view.actionTexture
         configure(r.info,r.title,enabled and view.infoTip)
         r.info.icon:SetAlpha(f.theme.disabledAlpha)
         configure(r.waypoint,r.title,enabled and view.waypointTip,view.waypointDisabled)
-        configure(r.action,r.title,icon and view.actionTip,view.actionDisabled)
+        configure(r.action,r.title,(texture or icon) and view.actionTip,view.actionDisabled)
+        local pictured = actionPicture(r.action,r.action.tip and texture)
+        if r.action.tip and not pictured and not icon then configure(r.action,r.title,nil) end
+        r.action.icon:SetShown(not pictured)
         r.action.icon:SetText(r.action.tip and icon or "")
         r.action.icon:SetTextColor(unpack(icon == "K" and mint or dim))
 
@@ -685,5 +730,6 @@ function UI.attachList(f,db)
             else viewport:SetScript("OnUpdate",nil) end
             f:Slide(oldHeight,f:GetHeight(),shifts)
         end
+        bindActions()
     end
 end

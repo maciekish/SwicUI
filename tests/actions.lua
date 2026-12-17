@@ -17,7 +17,7 @@ f = UI.new({
     describe=function(row)
         return {value=row.value,texture=row.texture,complete=row.complete,infoTip=row.infoTip,waypointTip=row.waypointTip,
             waypointDisabled=row.waypointDisabled,
-            actionIcon=row.actionIcon,actionTip=row.actionTip,actionDisabled=row.actionDisabled,
+            actionIcon=row.actionIcon,actionTexture=row.actionTexture,actionTip=row.actionTip,actionDisabled=row.actionDisabled,
             detail="Long description",detailWidth=260,wide=true,amount=row.goal}
     end,
     edit=function() end,
@@ -217,11 +217,67 @@ second.infoTip="Restored"
 draw()
 checkBounds()
 
+-- A host can draw the list before opening its window. Bind only live, visible
+-- actions after their position is known, never an outgoing animation copy.
+local bindings=0
+f.options.bindAction=function(b,row)
+    assert(b:GetParent().data==row and b:IsVisible() and b.actionTexture:IsVisible())
+    assert(b.actionTexture:GetTexture()==row.actionTexture and b:GetLeft()>b:GetParent():GetLeft())
+    bindings=bindings+1
+end
+f:Hide()
+second.actionTexture,second.actionIcon,second.actionTip=134123,nil,"Use item"
+draw()
+assert(bindings==0)
+f:Show()
+assert(bindings==1)
+checkBounds()
+local image=action.actionTexture
+assert(image:GetWidth()==18 and image:GetHeight()==18 and not action.icon:IsShown())
+assert(image.uv[1]>0 and image.uv[2]<1 and image.uv[1]==image.uv[3] and image.uv[2]==image.uv[4])
+local idle=image:GetAlpha()
+assert(idle<1 and idle>f.theme.disabledAlpha)
+hover(action,"Use item")
+assert(image:GetAlpha()==1)
+action:Fire("OnLeave")
+assert(image:GetAlpha()==idle)
+action:Click()
+assert(acted==second and not clicked)
+acted=nil
+second.actionDisabled=true
+draw()
+assert(bindings==2 and action:GetAlpha()==f.theme.disabledAlpha)
+hover(action,"Use item")
+action:Click()
+assert(not acted and not clicked and image:GetAlpha()*action:GetAlpha()==f.theme.disabledAlpha)
+action:Fire("OnLeave")
+second.actionDisabled,second.actionTexture,second.actionIcon=nil,nil,"repair"
+draw()
+icon("M",UI.colors.dim)
+assert(bindings==2 and not image:IsShown() and not image:GetTexture() and action.icon:IsShown())
+second.actionTexture,second.actionIcon,second.actionTip=123,nil,""
+draw()
+assert(not action:IsShown() and not image:IsShown() and bindings==2)
+second.actionTip="New item"
+draw()
+assert(bindings==3 and image==action.actionTexture and image:GetTexture()==123)
+local original=image.SetTexture
+image.SetTexture=function(self,path)
+    if path then return false end
+    return original(self,path)
+end
+draw()
+assert(bindings==3 and not action:IsShown() and not image:IsShown() and not image:GetTexture())
+image.SetTexture=original
+draw()
+assert(bindings==4 and image:IsVisible())
+
 -- Outgoing fold copies are decorative only, including their child controls.
 local header = wow.find(function(o) return o.section=="items" end)
 header:Click()
 local copy = wow.find(function(o) return o.info and not o.data and o.info:IsShown() end)
 assert(copy.info.mouse==false and copy.waypoint.mouse==false and copy.action.mouse==false)
+assert(copy.action.actionTexture:IsVisible() and bindings==4)
 copy.action:Click()
 assert(not acted)
 copy.waypoint:Click()
@@ -230,8 +286,14 @@ f.viewport:Fire("OnUpdate",.20)
 assert(not copy.info:IsVisible() and not copy.waypoint:IsVisible() and not copy.action:IsVisible())
 local many={}
 for i=1,15 do many[i]={key="task"..i,texture=123,complete=true,label="Done"} end
+many[15].actionTexture,many[15].actionTip=456,"Last item"
 f:Render({{key="tasks",name="Tasks",rows=many}},{start=0,compact=true,wholeRows=true})
+assert(bindings==4 and not image:IsShown() and not image:GetTexture())
 assert((f.viewport:GetHeight()-UI.headerHeight)%UI.rowHeight==0,"a task badge would be cut in half")
 for i=1,16 do f:Fire("OnMouseWheel",-1) end
 assert(f.viewport:GetVerticalScroll()==f.viewport.child:GetHeight()-f.viewport:GetHeight())
+assert(bindings>4)
+local before=bindings
+f:Render({{key="tasks",name="Tasks",rows={many[1]}}},{start=0,compact=true,shrinking=true})
+assert(bindings==before,"animation snapshots cannot become active targets")
 print("PASS: row action layout, tooltip ownership, click isolation, reuse and folds")

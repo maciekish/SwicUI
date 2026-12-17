@@ -118,6 +118,12 @@ end)
   and keep its tooltip, even without the callback. Omit a tip to hide its
   control. Unknown action icons hide only the action. Disabled (`on=false`),
   editable and removable rows hide all three controls.
+  Instead of a glyph, set `actionTexture` to an in-game icon FileDataID.
+  With `actionTip` and the usual `action(row)` callback, the optional
+  `bindAction(button,row)` receives each visible textured button after layout,
+  opening or scrolling. This includes disabled buttons, never animation copies.
+  Buttons are reused: recheck `button:GetParent().data`, visibility and
+  `button.disabled` before using a stored reference.
 - **Inline numbers.** Give each row a stable `key`, a numeric `goal`, an
   optional `max` and a display `amount`. Provide `commitAmount(row,number)`
   to save and refresh, plus `invalidAmount(max)` for the localized error.
