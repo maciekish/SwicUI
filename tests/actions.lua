@@ -26,6 +26,20 @@ draw()
 f:Show()
 local r = wow.find(function(o) return o.data==vendor end)
 local other = wow.find(function(o) return o.data==plain end)
+local function checkHighlight(row,scrolling)
+    local hover = wow.find(function(o) return o:GetParent()==row and o.layer=="HIGHLIGHT" end)
+    local left = math.max(hover:GetLeft(),f.viewport:GetLeft())
+    local right = math.min(hover:GetRight(),f.viewport:GetRight())
+    assert(left==f.body:GetLeft() and right==f.body:GetRight(),"clipped highlight must fill the list")
+    if scrolling then
+        local track = wow.find(function(o)
+            return o:GetParent()==f.body and o:GetScript("OnMouseDown") and o:GetWidth()==f.theme.metrics.track
+        end)
+        assert(track.mouse and track:GetFrameLevel()>row:GetFrameLevel())
+        assert(row.value:GetRight()<track:GetLeft(),"value overlaps scrollbar")
+    end
+end
+checkHighlight(r,false)
 assert(not other.info:IsShown() and not other.waypoint:IsShown() and not other.action:IsShown())
 vendor.texture = 134123
 draw()
@@ -288,6 +302,7 @@ local many={}
 for i=1,15 do many[i]={key="task"..i,texture=123,complete=true,label="Done"} end
 many[15].actionTexture,many[15].actionTip=456,"Last item"
 f:Render({{key="tasks",name="Tasks",rows=many}},{start=0,compact=true,wholeRows=true})
+checkHighlight(r,true)
 assert(bindings==4 and not image:IsShown() and not image:GetTexture())
 assert((f.viewport:GetHeight()-UI.headerHeight)%UI.rowHeight==0,"a task badge would be cut in half")
 for i=1,16 do f:Fire("OnMouseWheel",-1) end
@@ -295,6 +310,7 @@ assert(f.viewport:GetVerticalScroll()==f.viewport.child:GetHeight()-f.viewport:G
 assert(bindings>4)
 local before=bindings
 f:Render({{key="tasks",name="Tasks",rows={many[1]}}},{start=0,compact=true,shrinking=true})
+checkHighlight(r,false)
 assert(bindings==before,"animation snapshots cannot become active targets")
 print("PASS: row action layout, tooltip ownership, click isolation, reuse and folds")
 

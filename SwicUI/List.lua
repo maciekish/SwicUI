@@ -16,7 +16,9 @@ function UI.attachList(f,db)
     local viewport = CreateFrame("ScrollFrame", nil, body)
     viewport:SetClipsChildren(true)
     local content = CreateFrame("Frame", nil, viewport)
-    content:SetSize(W-m.gutter,1)
+    -- The track sits above the rows. Keep their highlights full width,
+    -- even when the list is short enough to hide the scrollbar.
+    content:SetSize(W,1)
     viewport:SetScrollChild(content)
 
     -- The whole strip is a hit target, not just the narrow painted thumb.
@@ -197,7 +199,7 @@ function UI.attachList(f,db)
         end
     end
     local function makeRow(passive)
-        local r = button(content,0,0,W-m.gutter,H,function(self)
+        local r = button(content,0,0,W,H,function(self)
             if opts.click then opts.click(self.data,self.groupKey) end
         end)
         r.separator = fill(r,m.padding,H-1,W-2*m.padding,1,c.rule)
@@ -356,6 +358,7 @@ function UI.attachList(f,db)
     local function sample(r,def,variant)
         if not def and not r.sample then return end
         local width, height = W-m.gutter, H-6
+        r:SetWidth(def and width or W)
         if def and not r.sample then
             r.sample = place(r:CreateTexture(nil,"BACKGROUND"),3,3,width-6,height)
             r.selection = fill(r,6,6,3,height-6,mint,"OVERLAY")
@@ -728,7 +731,7 @@ function UI.attachList(f,db)
         motion.layout = function(total,scroll)
             local height = opts.sidebar and page or math.min(total,page)
             f:SetPageHeight(start+height+bottom)
-            viewport:SetSize(W-m.gutter,height)
+            viewport:SetSize(W,height)
             content:SetHeight(total)
             limit = math.max(0,total-height)
             track:SetSize(m.track,height-2*m.scrollInset)
