@@ -4,7 +4,7 @@ assert(#UI.themes == 16)
 for _,def in ipairs(UI.themes) do assert(def.id ~= "fms") end
 local opts = {background="Title",drawerBackground="Bar"}
 local theme = UI.resolveTheme("fms",opts)
-assert(theme.id == "fms" and theme.name == "Boeing FMS")
+assert(theme.id == "fms" and theme.name == "Boeing CDU")
 assert(not theme.background and not theme.drawerBackground)
 assert(theme.fonts.body:match("IBMPlexMono%.ttf$") and theme.fonts.title:match("BoeingCDU%-Large%.ttf$"))
 assert(theme.fonts.symbol:match("Symbols%.ttf$"))
@@ -48,7 +48,13 @@ local function visiblePlates()
     return count
 end
 assert(not art:IsShown() and not drawer:IsShown() and not crest:IsShown() and not takeoff:IsShown())
-assert(visiblePlates() == 20)
+assert(visiblePlates() == 8)
+face(theme.housing,52,52,false,{100,150})
+assert(visiblePlates() == 12)
+face(theme.housing,52,0,true,nil,true)
+assert(visiblePlates() == 6) -- closed bar has a finished exposed edge
+face(theme.housing,52,0,true,nil,false)
+assert(visiblePlates() == 5) -- open bar joins the drawer instead
 ui.readout(label,"readout","<REPAIR")
 assert(label.font==theme.fonts.title)
 ui.readout(label,"readout","Zażółć Привет →")
@@ -72,7 +78,7 @@ assert(other.colors.gold[1] == unchanged)
 UI.resolveTheme("fms",opts,theme)
 ui.restyle()
 face(theme.housing,52,52)
-assert(visiblePlates() == 20 and not art:IsShown() and not wideArt:IsShown() and label.font:match("IBMPlexMono"))
+assert(visiblePlates() == 8 and not art:IsShown() and not wideArt:IsShown() and label.font:match("IBMPlexMono"))
 local panel,db
 db={enabled={drawer=true},drawerX=0,drawerY=0}
 local function display()
@@ -94,9 +100,9 @@ for _,dock in ipairs({"TOP","BOTTOM","LEFT","RIGHT"}) do
     assert(panel.body:GetWidth()==width and panel.body:GetHeight()==height)
     assert(panel.bar:GetWidth()==(rail and 52 or width+152))
     assert(panel:SetTheme("DRUID:art"))
-    assert(panel:GetWidth()==width+20 and panel.body:GetWidth()==width)
-    assert(panel.body:GetHeight()==height and panel:GetHeight()==height+(rail and 20 or 10))
-    assert(panel.bar:GetWidth()==(rail and 72 or width+20))
+    assert(panel:GetWidth()==width+40 and panel.body:GetWidth()==width)
+    assert(panel.body:GetHeight()==height and panel:GetHeight()==height+(rail and 40 or 20))
+    assert(panel.bar:GetWidth()==(rail and 92 or width+40))
     assert(panel:SetTheme("default"))
     assert(panel:GetWidth()==width and panel:GetHeight()==height)
 end
@@ -108,7 +114,7 @@ for _,def in ipairs(UI.themes) do
 end
 panel:SetDrawer(false)
 panel:SetTheme("winter:art")
-assert(panel.body:GetTop()==panel:GetTop()-10 and panel.body:GetRight()==panel:GetRight()-10)
+assert(panel.body:GetTop()==panel:GetTop()-20 and panel.body:GetRight()==panel:GetRight()-20)
 panel:SetTheme("default")
 assert(panel.body:GetTop()==panel:GetTop() and panel.body:GetRight()==panel:GetRight())
 print("PASS: isolated FMS palette, font, artwork and bezel transitions")
@@ -149,3 +155,71 @@ panel:Animate(function(parent)
 end,"Взлёт разрешён")
 assert(subtitle.font==panel.theme.fonts.body)
 panel:Restore()
+panel:SetTheme("fms")
+-- Decorative line keys follow visible checklist rows, not evenly spaced slots.
+panel:SetDrawer(false)
+panel:Layout(1,true)
+local entries = {}
+for i=1,12 do entries[i]={key="case"..i,label="Case "..i} end
+panel:Render({{name="Town",key="Town",rows=entries}},{compact=true,start=0})
+local function keyCenters()
+    local out = {}
+    for _,o in ipairs(wow.frames) do
+        if o:GetParent()==panel and o.texture==UI.instrumentTheme.housing.texture
+            and o.uv and o.uv[3]==80/256 and o:IsShown() then
+            out[#out+1]=o:GetTop()-24
+        end
+    end
+    return out
+end
+local function checkKeys()
+    local keys = keyCenters()
+    assert(#keys>0 and #keys<=12 and #keys%2==0)
+    for _,y in ipairs(keys) do
+        local match = false
+        for _,o in ipairs(wow.frames) do
+            if o.data and o.data.key and o.data.key:match("^case%d+$") and o:IsShown()
+                and math.abs(select(2,o:GetCenter())-y)<.01 then match=true end
+        end
+        assert(match,"key not aligned with a checklist row")
+    end
+end
+checkKeys()
+panel:Fire("OnMouseWheel",-3)
+checkKeys()
+panel:Layout(2,true)
+panel:Render({{name="Settings",key="Settings",rows=entries}},{compact=true,start=0})
+assert(#keyCenters()==0)
+panel:Layout(1,true)
+panel:Render({}, {compact=true,start=0})
+assert(#keyCenters()==0)
+
+-- Incoming rows change parents during a fold; local offsets aren't screen
+-- positions. The line key must follow the visible row even mid-transition.
+local folding
+local folds={}
+local function draw()
+    local start=folding:Layout(1,true,"")
+    folding:Render({{key="opening",name="Town",rows={entries[1],entries[2]}}},
+        {start=start,folds=folds,compact=true})
+end
+folding=UI.new({id="CaseFold",standalone=true,tabs={"Main","Settings"},
+    open=draw,select=draw,redraw=draw},{theme="fms",enabled={drawer=false}})
+draw()
+folding:Show()
+local header = assert(wow.find(function(o) return o.section=="opening" end))
+header:Click()
+folding.viewport:Fire("OnUpdate",.2)
+header:Click()
+folding.viewport:Fire("OnUpdate",.09)
+local first=assert(wow.find(function(o)
+    return o.data==entries[1] and o:IsShown() and o:GetParent()~=folding.viewport.child
+end))
+local _,center=first:GetCenter()
+local matches=0
+for _,o in ipairs(wow.frames) do
+    if o:GetParent()==folding and o.texture==theme.housing.texture and o:IsShown()
+        and o.uv[3]==80/256 and math.abs(o:GetTop()-24-center)<.01 then matches=matches+1 end
+end
+assert(matches==2,"line keys drift during expansion")
+folding.viewport:Fire("OnUpdate",.2)

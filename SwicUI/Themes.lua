@@ -93,7 +93,7 @@ landscape("DRUID","Druid","201B17","372B21","FFBE78","B9E395","FFDA8C","FFF5DD",
 landscape("alliance","Alliance","0E1B34","18315B","FFDC86","82E8CE","FFBE86","F4F6FF","B9D3EF","23",true)
 landscape("horde","Horde","211315","402225","FFC694","ACE5AA","FFB492","FFF2E5","E3BAAC","45",false)
 
-landscape("winter","Winter Veil","101F2B","193041","FFE4A0","A3EDBF","FFAE94","F4FBFF","B7D7E6","23",true)
+landscape("winter","Winter Veil","0B231F","173830","FFDB89","95F4C4","FF9D92","FFFAE8","B9DBCE","23",true)
 
 -- Keep the original catalog and saved IDs stable. A variant uses the same
 -- layout and palette as its partner but has independent artwork and type.
@@ -115,13 +115,14 @@ local faces = {
     WARRIOR="yesevaone",
     winter="berkshireswash"
 }
+local illustratedFrame = {rim=20, cap=20}
 UI.variants = {}
 local byID = {}
 for _,base in ipairs(presets) do
     local path = media.."Gallery\\"..base.id
     local title = media.."Faces\\"..faces[base.id]..".ttf"
     local variant = {
-        id=base.id..":art", name=base.name, artistic=base.id, frame={rim=10,cap=10},
+        id=base.id..":art", name=base.name, artistic=base.id, frame=illustratedFrame,
         fonts={body=body,symbol=symbols,title=title,group=display},
         sizes=setmetatable({title=19,barTitle=15,group=14},{__index=sizes}),
         colors=base.colors, metrics=metrics, disabledAlpha=.58, ornament="",
@@ -134,16 +135,16 @@ end
 -- The instrument palette is resolved explicitly, outside the public catalog.
 local instrumentColors = {
     gold=rgb("F3EFDE"), mint=rgb("9FE3B0"), amber=rgb("EBE7D7"), white=rgb("EDEADB"),
-    dim=rgb("B2B2A9"), edge=rgb("393B46"), night=rgb("080910"), field=rgb("191C27"),
+    dim=rgb("ACBCC5"), edge=rgb("232735"), night=rgb("080910"), field=rgb("191C27"),
     rule=rgb("080910"), shadow={0,0,0,.58}, hover={.86,.85,.76,.1},
     needle=rgb("BAB7AE"), facet=rgb("F1EFDF"), shade={0,0,0,.35},
     tint={1,1,1}, trim={0,0,0,0}, tick=rgb("80F5A6"),
     badge=rgb("092318"), rim=rgb("40805C"),
 }
-local instrumentSizes = setmetatable({title=23,barTitle=20,readout=17,small=12,name=13,subtitle=12,tab=12,
+local instrumentSizes = setmetatable({title=21,barTitle=19,readout=16,small=12,name=13,subtitle=12,tab=12,
     input=12,caption=12,detail=11,value=14,placeholder=11,footer=11},{__index=sizes})
 local large,small = media.."BoeingCDU-Large.ttf",media.."BoeingCDU-Small.ttf"
-UI.instrumentTheme = {id="fms",name="Boeing FMS",colors=instrumentColors,
+UI.instrumentTheme = {id="fms",name="Boeing CDU",colors=instrumentColors,
     fonts={body=media.."IBMPlexMono.ttf",title=large,readout=large,small=small,symbol=symbols},
     metrics=metrics,sizes=instrumentSizes,disabledAlpha=.7,coords=single,ornament="",
     housing={rim=76,cap=52,texture=media.."Faceplate"}}

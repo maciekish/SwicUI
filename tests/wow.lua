@@ -159,9 +159,9 @@ function Frame:SetVerticalScroll(offset)
 end
 function Frame:GetVerticalScroll() return self.offset or 0 end
 
-function Frame:CreateTexture(name,layer)
+function Frame:CreateTexture(name,layer,_,order)
     local f = CreateFrame("Texture",name,self)
-    f.layer = layer
+    f.layer,f.order = layer,order
     return f
 end
 function Frame:CreateFontString(name,layer)

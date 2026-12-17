@@ -38,6 +38,28 @@ function UI.attachList(f,db)
     local travel, grab = 0, 0
     local cancelTransition
 
+    function f:RefreshHousingRows()
+        local keys = {}
+        if f.theme.housing and f.checklist then
+            -- During a fold, rows temporarily belong to a clipping frame.
+            -- Compare screen coordinates, not offsets from different parents.
+            local top, bottom, origin = viewport:GetTop(), viewport:GetBottom(), f:GetTop()
+            if not (top and bottom and origin) then return f:SetHousingRows(keys) end
+            for _,row in ipairs(rows) do
+                if row:IsShown() then
+                    local _,y = row:GetCenter()
+                    local parent = row:GetParent()
+                    if y and y<=top and y>=bottom
+                        and (parent==content or y>=(parent:GetBottom() or top)) then
+                        keys[#keys+1] = origin-y
+                        if #keys==6 then break end
+                    end
+                end
+            end
+        end
+        f:SetHousingRows(keys)
+    end
+
     local function scrollTo(value,layout)
         if not layout and cancelTransition then cancelTransition() end
         offset = math.min(limit, math.max(0,value))
@@ -54,6 +76,7 @@ function UI.attachList(f,db)
                 row.separator:SetShown((not row.data or not row.data.theme) and row.bottom < content:GetHeight() and math.abs(row.bottom-bottom) > 2)
             end
         end
+        f:RefreshHousingRows()
         thumb:ClearAllPoints()
         thumb:SetPoint("TOP",0,limit > 0 and -travel*offset/limit or 0)
     end

@@ -16,8 +16,25 @@ end
 local function checkFile(id)
     local file = assert(io.open("SwicUI/Media/Ornaments/"..id..".tga","rb"))
     local header = file:read(18)
-    assert(header:byte(3)==2 and header:sub(13,17)==string.char(128,0,128,0,32))
-    assert(file:seek("end")==18+128*128*4)
+    local width = header:byte(13)+256*header:byte(14)
+    local height = header:byte(15)+256*header:byte(16)
+    assert(header:byte(3)==2 and header:byte(17)==32 and header:byte(18)==8)
+    local pixels = file:read("*a")
+    assert(#pixels==width*height*4)
+    local function opaque(x,y)
+        assert(pixels:byte(((height-1-y)*width+x+1)*4)==255,id.." open joint at "..x..","..y)
+    end
+    if id:match("_edge$") then
+        for x=0,width-1 do opaque(x,height-2) end
+    elseif id:match("_vertical$") then
+        for y=0,height-1 do opaque(width-2,y) end
+    else
+        -- The inner L-shaped return must not expose the underlay in a
+        -- bright theme, even at the hand-off to a straight edge.
+        for i=width/2-3,width-1 do
+            for j=width/2-3,width/2-1 do opaque(i,j); opaque(j,i) end
+        end
+    end
     file:close()
 end
 for _,kind in ipairs({"window","bar","cell","button"}) do
@@ -31,16 +48,31 @@ for _,kind in ipairs({"window","bar","cell","button"}) do
     for _,theme in ipairs(UI.themes) do
         paint({id=theme.id,artistic=theme.id,colors=theme.colors})
         local found = {}
+        local rails = {}
+        for _,part in ipairs(children(frame)) do
+            if part:IsShown() and (part:GetTexture() or ""):find("_edge") then
+                rails[part:GetPoint()] = part
+            end
+        end
+        if kind~="button" then
+            assert(rails.BOTTOMLEFT.uv[3]==1 and rails.BOTTOMLEFT.uv[4]==0)
+        end
         for _,part in ipairs(children(frame)) do
             if part:IsShown() then
                 local texture = part:GetTexture()
-                found[texture] = (found[texture] or 0)+1
+                if texture then found[texture] = (found[texture] or 0)+1 end
             end
         end
         assert(found[UI.media.."Ornaments\\"..theme.id]==4)
-        assert(found[UI.media.."Ornaments\\"..theme.id.."_edge"]>=2)
-        assert(found[UI.media.."Ornaments\\"..theme.id.."_vertical"]>=2)
-        checkFile(theme.id); checkFile(theme.id.."_edge"); checkFile(theme.id.."_vertical")
+        if kind=="button" then
+            assert(visible(children(frame))==8)
+        else
+            assert(found[UI.media.."Ornaments\\"..theme.id.."_edge"]>=2)
+            assert(found[UI.media.."Ornaments\\"..theme.id.."_vertical"]>=2)
+        end
+        if kind=="window" then
+            checkFile(theme.id); checkFile(theme.id.."_edge"); checkFile(theme.id.."_vertical")
+        end
     end
     frame:SetSize(8,6)
     for _,part in ipairs(children(frame)) do
@@ -62,4 +94,30 @@ for _,kind in ipairs({"window","bar","cell","button"}) do
     assert(#children(frame)==count and visible(children(frame))==8)
     frame:SetSize(208,36)
     assert(#children(frame)==count)
+end
+
+-- A folded group can leave less than two caps' height. Its two side
+-- rails still have to reach the same inner edge as the bar above/below.
+local panel = CreateFrame("Frame",nil,UIParent)
+local paint = UI.ornaments(panel,"window")
+local style = UI.variants.parchment
+for _,join in ipairs({1,2}) do
+    panel.joinEdge = join
+    panel:SetSize(386,48)
+    paint(style)
+    local count=0
+    for _,part in ipairs(children(panel)) do
+        if part:IsShown() and part:GetTexture():find("_vertical") then
+            count = count+1
+            assert(part:GetWidth()==style.frame.rim,"short rail detached from glass")
+            assert(part.uv[3]>0 and part.uv[4]<1,"motif compressed into a short rail")
+        end
+    end
+    assert(count==2)
+    panel:SetSize(386,480)
+    for _,part in ipairs(children(panel)) do
+        if part:IsShown() and part:GetTexture():find("_vertical") then
+            assert(part.uv[3]==0 and part.uv[4]==1,"rail still cropped after opening")
+        end
+    end
 end

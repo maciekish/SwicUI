@@ -49,7 +49,15 @@ local function drawerBar(ui,opts,db,layout,toggleDrawer)
     bar:EnableMouse(true)
     bar:RegisterForDrag("LeftButton")
     local outline = fill(bar,-m.frame,-m.frame,W+2*m.frame,H+2*m.frame,c.edge)
+    local railCase = ui.place(bar:CreateTexture(nil,"BACKGROUND"),0,0,m.sideWidth,m.sideHeight)
+    railCase:SetTexture(UI.instrumentTheme.housing.texture)
+    railCase:SetTexCoord(0,76/256,58/256,70/256)
+    railCase:Hide()
     local plate = fill(bar,0,0,W,H,c.night,"BORDER")
+    -- Only the expanded horizontal bar bridges the transparent cutouts
+    -- to the panel beneath it. A collapsed frame keeps its outer silhouette.
+    local bridge = fill(bar,0,0,1,2,c.night,"BORDER")
+    bridge:Hide()
     local sky = ui.backdrop(bar,"drawer",0,0,W,H)
     ui.bezel(bar,"bar")
     local housing = UI.housing(bar)
@@ -86,6 +94,16 @@ local function drawerBar(ui,opts,db,layout,toggleDrawer)
     local flip = turn(toggle,chevron,"DabcdefgVhijklmnU#$%&=JL!",.20)
     function bar:PointChevron(expanded,snap)
         self.expanded = not not expanded
+        local join = self.expanded and not self.side and ui.theme.artistic
+        bridge:SetShown(not not join)
+        if join then
+            local depth = ui.theme.frame.rim
+            bridge:SetSize(W+4, depth)
+            bridge:SetPoint("TOPLEFT",depth-2,self.growsUp and 0 or depth-self:GetHeight())
+        end
+        if self.caseTop then
+            housing(not self.side and ui.theme.housing,self.caseTop,self.caseBottom,true,nil,not self.expanded)
+        end
         if self.side then
             flip((self.side=="LEFT")==self.expanded and 24 or 8,snap)
         else
@@ -139,8 +157,14 @@ local function drawerBar(ui,opts,db,layout,toggleDrawer)
         local rim,cap = case and case.rim or inset,case and case.cap or 0
         local width,height = (side and sw or W)+2*rim,(side and sh or H+cap)+2*inset
         self:SetSize(width,height)
+        outline:SetShown(inset==0)
         outline:SetSize(width+2*m.frame,height+2*m.frame)
-        plate:SetSize(width,height)
+        -- Let the silhouette show through, backing just the inner lip.
+        local lip = inset>0 and inset-2 or (side and ui.theme.housing and 5 or 0)
+        railCase:SetShown(side and ui.theme.housing~=nil)
+        railCase:SetSize(width,height)
+        plate:SetPoint("TOPLEFT",lip,-lip)
+        plate:SetSize(width-2*lip,height-2*lip)
         sky:SetPoint("TOPLEFT",inset,-inset)
         rail:SetPoint("TOPLEFT",inset,-inset)
         trim:SetPoint("TOPLEFT",inset,-inset)
@@ -166,7 +190,8 @@ local function drawerBar(ui,opts,db,layout,toggleDrawer)
         self.growsUp = not side and (dock=="BOTTOM" or (below < 600 and above > below))
         self.room = side and UIParent:GetHeight()/scale or (self.growsUp and above or below)
         local y0 = inset+(self.growsUp and 0 or cap)
-        housing(case,y0,cap-y0,true)
+        self.caseTop,self.caseBottom = y0,cap-y0
+        housing(case,y0,cap-y0,true,nil,not self.expanded)
         if not side then
             settings:SetPoint("TOPLEFT",rim+gearX,-y0)
             toggle:SetPoint("TOPLEFT",rim+W-B-1,-y0)
@@ -309,9 +334,14 @@ function UI.new(opts,db)
     end
     local housing = UI.housing(f)
     local rim,cap,base = 0,0,0
+    local caseRows = {}
     local function caseSize()
         alignSide()
-        housing(theme.housing,cap,base)
+        housing(theme.housing,cap,base,false,caseRows)
+    end
+    function f:SetHousingRows(rows)
+        caseRows = rows
+        caseSize()
     end
     f:SetScript("OnSizeChanged",caseSize)
     position = function()
@@ -412,6 +442,13 @@ function UI.new(opts,db)
         rim = frame and frame.rim or 0
         cap = frame and (not horizontal or bar.growsUp) and frame.cap or 0
         base = frame and (not horizontal or not bar.growsUp) and frame.cap or 0
+        -- Keep the canvas behind the uninterrupted inner lip. An exposed
+        -- rectangular canvas would fill the spaces between leaves or blades.
+        local cut = theme.artistic and rim-2 or 0
+        canvas:SetPoint("TOPLEFT",cut,cap>0 and -cut or 0)
+        canvas:SetPoint("BOTTOMRIGHT",-cut,base>0 and cut or 0)
+        border:SetShown(not theme.artistic)
+        shadow:SetShown(not drawer and not theme.artistic)
         f.caseHeight = cap+base
         f:SetWidth(outerWidth())
         fitBody()
@@ -526,6 +563,7 @@ function UI.new(opts,db)
             if shifts then
                 f.viewport:SetHeight(f:GetHeight()-chrome)
                 for _,s in ipairs(shifts) do s.obj:SetPoint("TOPLEFT",0,-s.y-s.delta*left) end
+                f:RefreshHousingRows()
             end
             if t == 1 then
                 if closing then f:Hide() else restore() end
@@ -668,6 +706,7 @@ function UI.new(opts,db)
 
     f.body, f.foot, f.ui, f.options, f.bar = body, foot, ui, opts, bar
     function f:Layout(tab,compact,text)
+        self.checklist = opts.standalone and tab==1
         if theme.frame then fitCase() end
         close.tip = opts.closeTip and L(opts.closeTip)
         ui.readout(subtitle,"small",text or "")

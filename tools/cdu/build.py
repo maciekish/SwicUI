@@ -15,6 +15,7 @@ for style in ("Large", "Small"):
     # The small cut uses the same 24-column cell as Large in the simulator.
     # Normalize its em box instead, so the client can scale both by cap height.
     scale = 1 if style == "Large" else 5/3
+    advance = 1140
     for index, name in enumerate(font.getGlyphOrder()):
         glyph = font["glyf"][name]
         left = 0
@@ -23,15 +24,15 @@ for style in ("Large", "Small"):
             outline = face.glyph.outline
             freetype.FT_Outline_Embolden(freetype.byref(outline._FT_Outline), round(55/scale))
             glyph.coordinates = GlyphCoordinates([
-                (round(x * scale * .84 + 65), round(y * scale * 1.08))
+                (round(x * scale * .94 + 69), round(y * scale * 1.02))
                 for x,y in outline.points])
             glyph.recalcBounds(font["glyf"])
             left = glyph.xMin
-        font["hmtx"][name] = (980, left)
+        font["hmtx"][name] = (advance, left)
     # Compose the missing checklist punctuation from the existing screen shapes.
     for char, name, parts in [
-        (":", "colon", [(".",.84,80,205), (".",.84,80,885)]),
-        ("%", "percent", [("/",1,0,0), ("0",.39,0,901), ("0",.39,604,0)]),
+        (":", "colon", [(".",.84,92,205), (".",.84,92,885)]),
+        ("%", "percent", [("/",1,0,0), ("0",.39,0,901), ("0",.39,684,0)]),
     ]:
         pen = TTGlyphPen(None)
         for base, factor, x, y in parts:
@@ -40,7 +41,7 @@ for style in ("Large", "Small"):
         glyph = pen.glyph()
         glyph.recalcBounds(font["glyf"])
         font["glyf"][name] = glyph
-        font["hmtx"][name] = (980, glyph.xMin)
+        font["hmtx"][name] = (advance, glyph.xMin)
         for table in font["cmap"].tables:
             if table.isUnicode():
                 table.cmap[ord(char)] = name

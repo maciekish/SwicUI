@@ -6,31 +6,45 @@ local art = {
     PALADIN=true, HUNTER=true, ROGUE=true, PRIEST=true, SHAMAN=true,
     MAGE=true, WARLOCK=true, DRUID=true, alliance=true, horde=true, winter=true,
 }
-local cornerSize = {window=32, bar=24, cell=21, button=12}
-local thickness = {window=10, bar=10, cell=6, button=4}
+-- Corners use a 64-unit square, with each rail occupying exactly 32
+-- units. Scale them as a pair: the lip must meet at every zoom level.
+local compact = {cell=8, button=5}
 local points = {"TOPLEFT","TOPRIGHT","BOTTOMLEFT","BOTTOMRIGHT"}
 local coords = {{0,1,0,1},{1,0,0,1},{0,1,1,0},{1,0,1,0}}
 
 -- The painter owns and reuses its regions for the lifetime of the host frame.
+local function material(part,id,suffix)
+    if part.material==id then return end
+    part.material=id
+    part:SetTexture(UI.media.."Ornaments\\"..id..suffix)
+end
+
 function UI.ornaments(frame,kind)
     local rims, corners, segments = nil, nil, {}
-    local active, definition
+    local active, definition, depth, accent
     local function resize()
         if not active then return end
         local w, h = frame:GetWidth(), frame:GetHeight()
-        local size = math.max(.01,math.min(cornerSize[kind],w/2,h/2))
-        local thick = math.max(.01,math.min(thickness[kind],w/2,h/2))
+        local thick = math.max(.01,math.min(depth,w/4,h/(frame.joinEdge and 2 or 4)))
+        local size = thick*2
         for i,corner in ipairs(corners) do
             corner:SetSize(size,size)
+            material(corner,definition,"")
+            corner:SetTexCoord(unpack(coords[i]))
             corner:SetShown(frame.joinEdge~=(i<=2 and 1 or 2))
         end
         for side=1,4 do
             local horizontal = side<=2
-            local inset = size*.55
+            local inset = size*.81
             local startInset = not horizontal and frame.joinEdge==1 and 0 or inset
             local endInset = not horizontal and frame.joinEdge==2 and 0 or inset
             local length = side==frame.joinEdge and 0 or math.max(0,(horizontal and w or h)-startInset-endInset)
-            local count = math.min(24,math.ceil(length/32))
+            local count = math.min(24, math.floor(length/(depth*4.5)+.5))
+            if length > 0 and count == 0 then count = 1 end
+            -- A short button gets its four sculpted terminals and a simple
+            -- connecting line, not an entire sword compressed to five pixels.
+            local simple = kind=="button"
+            if simple and length>0 then count = 1 end
             local pool = segments[side]
             for i=1,count do
                 local part = pool[i]
@@ -40,14 +54,28 @@ function UI.ornaments(frame,kind)
                 end
                 part:ClearAllPoints()
                 local start = startInset + (i-1)*length/count
+                local rail = simple and math.min(1,thick) or thick
+                local pad = simple and thick-rail or 0
                 if horizontal then
-                    part:SetPoint(side==1 and "TOPLEFT" or "BOTTOMLEFT",frame,side==1 and "TOPLEFT" or "BOTTOMLEFT",start,0)
-                    part:SetSize(length/count,thick)
+                    part:SetPoint(side==1 and "TOPLEFT" or "BOTTOMLEFT",frame,side==1 and "TOPLEFT" or "BOTTOMLEFT",start,side==1 and -pad or pad)
+                    part:SetSize(length/count,rail)
                 else
-                    part:SetPoint(side==3 and "TOPLEFT" or "TOPRIGHT",frame,side==3 and "TOPLEFT" or "TOPRIGHT",0,-start)
-                    part:SetSize(thick,length/count)
+                    part:SetPoint(side==3 and "TOPLEFT" or "TOPRIGHT",frame,side==3 and "TOPLEFT" or "TOPRIGHT",side==3 and pad or -pad,-start)
+                    part:SetSize(rail,length/count)
                 end
-                part:SetTexture(UI.media.."Ornaments\\"..definition..(horizontal and "_edge" or "_vertical"))
+                if simple then
+                    part:SetColorTexture(accent[1],accent[2],accent[3],.67)
+                else
+                    material(part,definition,horizontal and "_edge" or "_vertical")
+                    -- Clip rather than squeeze a motif into a narrow rail.
+                    -- Keep the opaque return on the glass side when mirroring.
+                    local crop = count==1 and math.max(0,.5-length/(thick*6)) or 0
+                    if horizontal then
+                        part:SetTexCoord(crop,1-crop,side==2 and 1 or 0,side==2 and 0 or 1)
+                    else
+                        part:SetTexCoord(side==4 and 1 or 0,side==4 and 0 or 1,crop,1-crop)
+                    end
+                end
                 part:Show()
             end
             for i=count+1,#pool do pool[i]:Hide() end
@@ -80,7 +108,6 @@ function UI.ornaments(frame,kind)
         for i,point in ipairs(points) do
             local corner = frame:CreateTexture(nil,"OVERLAY",nil,1)
             corner:SetPoint(point,frame,point)
-            corner:SetTexCoord(unpack(coords[i]))
             corners[i] = corner
         end
         frame:HookScript("OnSizeChanged",resize)
@@ -89,6 +116,10 @@ function UI.ornaments(frame,kind)
         local id = def and def.artistic
         active = not not (id and art[id])
         definition = id
+        if active then
+            depth = compact[kind] or UI.variants[id].frame.rim
+            accent = def.colors.gold
+        end
         local cleanRim = def and not active and kind=="cell"
         if cleanRim and not rims then makeRims() end
         if active and not corners then makeArt() end
@@ -100,7 +131,6 @@ function UI.ornaments(frame,kind)
         end
         if corners then
             for _,corner in ipairs(corners) do
-                if active then corner:SetTexture(UI.media.."Ornaments\\"..id) end
                 corner:SetShown(active)
             end
             if active then resize() else

@@ -86,22 +86,38 @@ function scene(id, drawer) {
     case 'snow':
         path('M-100 78 Q110 61 272 67 T563 64 V88H-100Z','#a4d4e5',.77)
         for (let n=0;n<19;n++) fir(202+n*12,73+rand(5),.3+rand(.8),mid)
-        if (id==='winter'){
-            for (const x of [270,346]) {
-                path(`M${x} 71 v-13 l13 -12 13 12 v13Z`,ink)
-                stroke(`M${x-2} 58 l15 -13 15 13`,'#cbdfeb',2)
-                for (let i=0;i<3;i++) path(`M${x+4+i*7} 61 h3 v5 h-3Z`,glow)
+        // Winter Veil's clean sky and artistic gallery share the same festive village.
+        // These details sit in the landmark area, which is repositioned for the bar.
+        for (const [x,y,s] of [[250,74,.72],[276,73,1],[348,73,1.08],[379,74,.68]]) group(x,y,s,()=>{
+            path('M-12 0 V-16 L0 -27 12 -16 V0Z','#34262a')
+            path('M-12 -15 L0 -27 12 -15 10 -13 0 -22 -10 -13Z','#8d3035')
+            path('M-14 -17 L0 -30 14 -17 11 -17 0 -26 -11 -17Z','#e7f4f3')
+            path('M5 -25 v-7 h4 v11Z','#513338')
+            path('M5 -32 h5 v2 H5Z','#e7f4f3')
+            path('M-9 -12 h6 v6 h-6Z M3 -12 h6 v6 H3Z','#ffd176')
+            stroke('M-6 -12 v6 M-9 -9 h6 M6 -12 v6 M3 -9 h6','#81482d',.65)
+            path('M-2 0 v-7 q2 -3 4 0 v7Z','#1c2529')
+            path('M-12 -2 Q-6 -4 0 -2 T12 -2 V0 H-12Z','#e0f1ef',.8)
+        })
+        // Layered spruce boughs, snow, swags and jewels remain legible at bar scale.
+        group(319,74,1,()=>{
+            path('M-2 0 v-12 h4 V0Z','#55362a')
+            path('M0 -61 L-7 -48 -4 -48 -11 -37 -7 -38 -15 -26 -11 -27 -20 -14 -15 -16 -23 -5 Q0 -1 23 -5 L15 -16 20 -14 11 -27 15 -26 7 -38 11 -37 4 -48 7 -48Z','#103c30')
+            for (const [y,w] of [[-48,6],[-38,10],[-27,14],[-16,19],[-7,22]]) {
+                stroke(`M${-w} ${y} Q0 ${y+6} ${w} ${y}`,'#cde9dd',.9,.8)
+                stroke(`M${-w+1} ${y+2} Q0 ${y+8} ${w-1} ${y+2}`,'#f6c464',.8)
+                for(let x=-w+3;x<w;x+=5) {
+                    const yy=y+2+5*(1-(x*x)/(w*w))
+                    path(`M${x} ${yy} a1.1 1.1 0 1 0 2.2 0 a1.1 1.1 0 1 0 -2.2 0Z`,(x+y)%2?'#ff665b':'#ffe69c')
+                }
             }
-            fir(321,73,1.72,ink)
-            for (let n=1;n<=5;n++) {
-                const y=33+n*7
-                stroke(`M${321-2*n} ${y} q${2*n} 4 ${4*n} 0`,glow,1)
-                for(let x=321-2*n;x<=321+2*n;x+=3)
-                    path(`M${x} ${y+rand(3)}h1.5v1.5h-1.5Z`,rand(1)>.5?'#fff7d4':'#e15731')
-            }
-            path('M321 15 l1.3 5 4 1 -4 1 -1.3 5 -1.3 -5 -4 -1 4 -1Z','#ffeca9')
-        } else {
-            for (let i=0;i<7;i++) fir(251+i*23,72,.6+rand(.79),ink)
+            path('M0 -67 l1.7 4 4.3 .3 -3.4 2.8 1 4.3 -3.6 -2.4 -3.6 2.4 1 -4.3 -3.4 -2.8 4.3 -.3Z','#ffe7a3')
+        })
+        // A warm lane and tiny gifts ground the village without looking like controls.
+        path('M289 77 Q309 72 324 74 T359 75 Q343 77 326 77 T289 79Z','#f3d99c',.36)
+        for (const [x,y,c] of [[301,76,'#ac3034'],[307,77,'#28714b'],[336,77,'#aa3038']]) {
+            path(`M${x} ${y} v-4 h5 v4Z`,c)
+            stroke(`M${x+2.5} ${y-4} v4 M${x} ${y-2} h5`,'#f9d889',.5)
         }
         for(let i=0;i<218;i++) {
             const x=rand(620)-60,y=rand(70),r=rand(1.3)
@@ -216,6 +232,17 @@ function scene(id, drawer) {
         break
     }
     if (drawer) svg += '</g>'
+    if (id==='winter' || id==='snow') {
+        // Fine overhead swags frame the title rather than obscuring it.
+        for (let x=0;x<384;x+=48) {
+            stroke(`M${x} 1 Q${x+24} 12 ${x+48} 1`,'#21513c',2.4,.9)
+            stroke(`M${x} 1 Q${x+24} 12 ${x+48} 1`,'#d8b75f',.35,.8)
+            for (let dx=6;dx<48;dx+=8) {
+                const y=1+22*(dx/48)*(1-dx/48)
+                path(`M${x+dx} ${y} a.8 .8 0 1 0 1.6 0 a.8 .8 0 1 0 -1.6 0Z`,dx%16===6?'#ffcf76':'#e4554c',.95)
+            }
+        }
+    }
     path('M0 80 Q45 70 87 81 T168 83 Q207 77 241 82 T309 80 Q351 73 384 79 V88H0Z',ink,.9)
     for(let i=0;i<42;i++){const x=rand(384),y=80+rand(8);path(`M${x} ${y} l${2+rand(6)} -${rand(2)} 3 1Z`,glow,rand(.13))}
     path('M0 0H384V88H0Z','url(#v)')
