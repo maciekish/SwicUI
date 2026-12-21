@@ -116,8 +116,9 @@ local function drawerBar(ui,opts,db,layout,toggleDrawer)
         end
     end
     local inset = 0
-    local function meter()
-        local ratio = bar.ratio or 0
+    function bar:SetMeter(fraction)
+        local ratio = math.max(0,math.min(1,fraction))
+        self.ratio = ratio
         progress:SetShown(ratio>0 and not bar.side and not ui.theme.housing)
         vertical:SetShown(ratio>0 and bar.side~=nil)
         if bar.side then
@@ -148,8 +149,7 @@ local function drawerBar(ui,opts,db,layout,toggleDrawer)
         done:SetText(state.loading and "…" or tostring(n))
         total:SetText(state.loading and "" or tostring(state.total))
         rule:SetShown(not state.loading)
-        self.ratio = not state.hideProgress and not state.loading and n/math.max(1,state.total) or 0
-        meter()
+        self:SetMeter(not state.hideProgress and not state.loading and n/math.max(1,state.total) or 0)
     end
     function bar:RefreshTheme()
         if self.side then sky:Hide() end
@@ -227,7 +227,7 @@ local function drawerBar(ui,opts,db,layout,toggleDrawer)
             count:SetPoint("TOPLEFT",case and rim+8 or inset+gearX-102,-y0)
             count:SetJustifyH(case and "LEFT" or "RIGHT")
         end
-        meter()
+        self:SetMeter(self.ratio or 0)
         self:PointChevron(self.expanded,true)
     end
     bar:SetScript("OnDragStart",function(self) self:StartMoving() end)

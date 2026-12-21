@@ -115,6 +115,10 @@ end)
   `progressClick(button)` callback, pass `progressTip` in the progress state to
   make the drawer count or window subtitle clickable. Omit the tip to disable it.
   Set `hideProgress=true` in the same state for a count without a progress bar.
+  For a temporary indicator, `window.bar:SetMeter(fraction)` adjusts just the
+  drawer fill, not the count or its click action. Zero hides it, one fills it.
+  Like normal progress, it stays hidden on a horizontal FMS panel.
+  The next `SetProgress` restores the host's normal progress state.
   Use `window.ui.contextMenu(button,generate)` for a themed native menu of
   titles, buttons and submenus. The generator receives the owner and root
   description, as in `MenuUtil.CreateContextMenu`.

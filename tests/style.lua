@@ -329,3 +329,31 @@ for _,o in ipairs(wow.frames) do
     end
 end
 print("PASS: mirrored inlays on all edges with hidden, empty, partial and full meters")
+
+-- A temporary drawer meter must not replace the host's count or action.
+for _,dock in ipairs({"TOP","BOTTOM","LEFT","RIGHT"}) do
+    db.drawerDock,db.drawerAnchor=dock,dock
+    panel:Resize()
+    panel:SetProgress({total=10,missing=7,hideProgress=true},false)
+    bar:SetMeter(1.5)
+    assert(bar.ratio==1)
+    bar:SetMeter(.5)
+    local m=panel.theme.metrics
+    local meter=wow.find(function(o)
+        if not o.color or o.layer~="OVERLAY" then return end
+        local parent=o:GetParent()
+        return (parent==bar or parent:GetParent()==bar) and o.color[1]==panel.theme.colors.mint[1]
+    end)
+    if bar.side then
+        assert(meter:GetHeight()==m.sideHeight/2 and meter:GetWidth()==m.progress)
+    else
+        assert(meter:GetWidth()==m.width/2 and meter:GetHeight()==m.progress)
+    end
+    panel:Resize()
+    assert(bar.ratio==.5 and meter:IsVisible())
+    bar:SetMeter(-1)
+    assert(bar.ratio==0 and not meter:IsVisible())
+    panel:SetProgress({total=10,missing=7},false)
+    assert(bar.ratio==.3 and meter:IsVisible())
+end
+print("PASS independent drawer meter, clamping, resize, restoring checklist progress")
