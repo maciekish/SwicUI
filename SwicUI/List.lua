@@ -345,6 +345,16 @@ function UI.attachList(f,db)
             end
             r.pictureBorder:SetShown(not not icon)
             r.picture:SetShown(not not icon)
+            local mark = icon and not view.complete and view.badgeTexture
+            if mark and not r.pictureBadge then
+                local badge = r:CreateTexture(nil,"OVERLAY")
+                badge:SetSize(f.theme.sizes.badgeRim,f.theme.sizes.badgeRim)
+                badge:SetPoint("CENTER",r.picture,"CENTER",m.badgeOffset+1,-m.badgeOffset-2)
+                r.pictureBadge = badge
+            end
+            if r.pictureBadge then
+                r.pictureBadge:SetShown(not not mark and r.pictureBadge:SetTexture(mark)~=false)
+            end
             local done = icon and view.complete or false
             r.rim:SetShown(done)
             r.disk:SetShown(done)
@@ -552,6 +562,7 @@ function UI.attachList(f,db)
         local tint = completed and completed[r.data.key]
         if type(tint)~="table" then tint=nil end
         if copy.picture and copy.picture:IsShown() then
+            if copy.pictureBadge then copy.pictureBadge:Hide() end
             copy.tick:SetTextColor(unpack(tint or c.tick))
             copy.rim:Show(); copy.disk:Show(); copy.tick:Show()
         else

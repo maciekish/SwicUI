@@ -357,3 +357,24 @@ for _,dock in ipairs({"TOP","BOTTOM","LEFT","RIGHT"}) do
     assert(bar.ratio==.3 and meter:IsVisible())
 end
 print("PASS independent drawer meter, clamping, resize, restoring checklist progress")
+
+-- Hosts can opt into an explicit zero or a blank rail without changing
+-- the legacy zero behavior for other hosts.
+for _,dock in ipairs({"TOP","BOTTOM","LEFT","RIGHT"}) do
+    db.drawerDock,db.drawerAnchor=dock,dock
+    panel:Resize()
+    local function zero(show)
+        panel:SetProgress({total=0,missing=0,showEmpty=show},false)
+        local count=0
+        for _,o in ipairs(wow.frames) do
+            local parent=o:GetParent()
+            if parent and (parent==bar or parent:GetParent()==bar) and o:IsVisible()
+                and (o.text=="0" or o.text=="0 / 0") then count=count+1 end
+        end
+        return count
+    end
+    assert(zero(nil)==(bar.side and 2 or 0))
+    assert(zero(true)==(bar.side and 2 or 1),"missing empty count")
+    assert(zero(false)==0,"visible empty count")
+end
+print("PASS explicit zero and blank counts on all drawer edges")

@@ -105,7 +105,8 @@ end)
   Optional callbacks include `edit(row,groupKey)`, `remove(row)`, `cancel()`
   and `hidden()`. Validation and persistence belong to the host.
 - **Row art.** Return `texture` (a game texture path or FileDataID) and
-  `complete=true` from `describe(row)` to overlay a green tick. Omit the
+  `complete=true` from `describe(row)` to overlay a green tick. Use `badgeTexture` instead
+  for a small texture at the lower right of the picture. Omit the
   texture for the normal symbol. Pass `wholeRows=true` to Render to avoid
   a half-visible badge at the initial scroll position. No item art is bundled in SwicUI.
 - **Context actions.** Return an optional `iconTip` to enable `iconClick(row,button)`
@@ -115,6 +116,8 @@ end)
   `progressClick(button)` callback, pass `progressTip` in the progress state to
   make the drawer count or window subtitle clickable. Omit the tip to disable it.
   Set `hideProgress=true` in the same state for a count without a progress bar.
+  With a zero total, `showEmpty=true` displays 0 / 0 on every edge and
+  `showEmpty=false` leaves it blank. Omit it for legacy behavior.
   For a temporary indicator, `window.bar:SetMeter(fraction)` adjusts just the
   drawer fill, not the count or its click action. Zero hides it, one fills it.
   Like normal progress, it stays hidden on a horizontal FMS panel.

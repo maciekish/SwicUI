@@ -139,16 +139,19 @@ local function drawerBar(ui,opts,db,layout,toggleDrawer)
         self:PointChevron(expanded)
         local n = state.total-state.missing
         local separator = state.total >= 100 and "/" or " / "
-        count:SetText(state.loading and "…" or state.total > 0 and n..separator..state.total or "")
+        local hasTotal = state.total > 0
+        count:SetText(state.loading and "…" or (hasTotal or state.showEmpty) and n..separator..state.total or "")
         if self.progressButton then
             self.progressButton.tip = state.progressTip
             self.progressButton:SetShown(state.progressTip~=nil)
         end
         self.complete = n > 0 and n == state.total
         self:RefreshTheme()
-        done:SetText(state.loading and "…" or tostring(n))
-        total:SetText(state.loading and "" or tostring(state.total))
-        rule:SetShown(not state.loading)
+        -- Keep the legacy rail when the host has no empty-state preference.
+        local show = not state.loading and (hasTotal or state.showEmpty~=false)
+        done:SetText(state.loading and "…" or show and tostring(n) or "")
+        total:SetText(show and tostring(state.total) or "")
+        rule:SetShown(show)
         self:SetMeter(not state.hideProgress and not state.loading and n/math.max(1,state.total) or 0)
     end
     function bar:RefreshTheme()

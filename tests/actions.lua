@@ -15,7 +15,7 @@ f = UI.new({
     id="Actions",tabs={"Items","Settings"},redraw=draw,open=draw,select=draw,
     click=function(row) clicked=row end,waypoint=mark,action=act,
     describe=function(row)
-        return {value=row.value,texture=row.texture,complete=row.complete,infoTip=row.infoTip,waypointTip=row.waypointTip,
+        return {value=row.value,texture=row.texture,badgeTexture=row.badgeTexture,complete=row.complete,infoTip=row.infoTip,waypointTip=row.waypointTip,
             waypointDisabled=row.waypointDisabled,
             actionIcon=row.actionIcon,actionTexture=row.actionTexture,actionTip=row.actionTip,actionDisabled=row.actionDisabled,
             detail="Long description",detailWidth=260,wide=true,amount=row.goal}
@@ -45,6 +45,17 @@ vendor.texture = 134123
 draw()
 assert(r.picture and r.picture:IsShown() and r.picture:GetTexture()==134123)
 assert(not r.icon:IsShown() and not r.tick:IsShown())
+vendor.badgeTexture=132001
+draw()
+local badge=assert(r.pictureBadge,"missing picture badge")
+assert(badge:GetTexture()==132001 and badge:IsVisible() and not r.tick:IsShown())
+assert(badge:GetRight()<r.name:GetLeft() and badge:GetBottom()>r:GetBottom())
+vendor.badgeTexture=132002
+draw()
+assert(r.pictureBadge==badge and badge:GetTexture()==132002)
+vendor.badgeTexture=nil
+draw()
+assert(not badge:IsShown())
 vendor.complete=true
 draw()
 assert(r.tick:IsShown() and r.disk:IsShown() and r.picture:IsShown() and r.rim:IsShown())
