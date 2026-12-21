@@ -378,3 +378,24 @@ for _,dock in ipairs({"TOP","BOTTOM","LEFT","RIGHT"}) do
     assert(zero(false)==0,"visible empty count")
 end
 print("PASS explicit zero and blank counts on all drawer edges")
+
+-- A journal shortcut is opt-in. It fits between the count and the gear,
+-- including on the portrait rail, without changing another host.
+local opened=0
+local prefs={enabled={drawer=true}}
+local host=UI.new({id="JournalTest",tabs={"Main","Settings"},sideDrawers=true,
+    open=display,select=display,redraw=display,journalClick=function() opened=opened+1 end},prefs)
+assert(not bar.journalButton)
+for _,dock in ipairs({"TOP","BOTTOM","LEFT","RIGHT","CENTER"}) do
+    prefs.drawerDock,prefs.drawerAnchor=dock,dock
+    host:Resize()
+    host:SetProgress({total=10,missing=8,hideProgress=true},false)
+    local b=assert(host.bar.journalButton)
+    assert(b:IsVisible() and b.tip=="Open journal")
+    local gear=wow.find(function(o) return o:GetParent()==host.bar and o.tip=="Settings" end)
+    if host.bar.side then assert(b:GetBottom()>=gear:GetTop())
+    else assert(b:GetRight()<=gear:GetLeft()) end
+    b:Click()
+end
+assert(opened==5 and not host:IsShown())
+print("PASS opt-in journal action on all drawer edges")

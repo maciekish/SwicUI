@@ -89,6 +89,7 @@ end)
   `shrinking=true` when rows disappear. The user can drag either layout, snap
   within five physical pixels of an edge or twelve of a center axis, and change
   scale from 65% to 125%. A low bar can grow upward.
+  Pass `journalClick(button)` to add a book next to Settings on the drawer.
   Opt in with `sideDrawers=true` to convert left and right docks into portrait
   rails. The panel slides inward. Top and bottom win at corners. Drag away
   from the edge to return to a horizontal bar. Escape closes floating windows but leaves drawers open.

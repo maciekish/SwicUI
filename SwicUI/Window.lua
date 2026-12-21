@@ -50,7 +50,8 @@ local function drawerBar(ui,opts,db,layout,toggleDrawer)
     bar:RegisterForDrag("LeftButton")
     local outline = fill(bar,-m.frame,-m.frame,W+2*m.frame,H+2*m.frame,c.edge)
     outline:SetPoint("BOTTOMRIGHT",m.frame,-m.frame)
-    local railCase = ui.place(bar:CreateTexture(nil,"BACKGROUND"),0,0,m.sideWidth,m.sideHeight)
+    local sw,sh = m.sideWidth,m.sideHeight+(opts.journalClick and B or 0)
+    local railCase = ui.place(bar:CreateTexture(nil,"BACKGROUND"),0,0,sw,sh)
     railCase:SetTexture(UI.instrumentTheme.housing.texture)
     railCase:SetTexCoord(0,76/256,58/256,70/256)
     railCase:Hide()
@@ -66,12 +67,14 @@ local function drawerBar(ui,opts,db,layout,toggleDrawer)
     local placeTrim = ui.corners(trim)
     ui.logo(trim,m.barInset,math.ceil((H-m.drawerLogo)/2)-1,m.drawerLogo)
     local gearX = W-2*B-2
-    local brand = label(bar,m.barTitleInset,0,gearX-m.barTitleInset-104,B,"barTitle",c.gold,"LEFT",opts.brand)
-    local count = label(bar,gearX-102,0,91,B,"count",c.white,"RIGHT")
+    local countX = opts.journalClick and gearX-B-72 or gearX-102
+    local countWidth = opts.journalClick and 68 or 91
+    local titleWidth = countX-m.barTitleInset-2
+    local brand = label(bar,m.barTitleInset,0,titleWidth,B,"barTitle",c.gold,"LEFT",opts.brand)
+    local count = label(bar,countX,0,countWidth,B,"count",c.white,"RIGHT")
     local progress = fill(bar,0,H-m.progress,W,m.progress,c.mint,"OVERLAY")
     -- A portrait crop, not a rotated title. Leave the middle of the rail
     -- available as a drag handle and keep both controls at full hit size.
-    local sw,sh = m.sideWidth,m.sideHeight
     local rail = ui.place(CreateFrame("Frame",nil,bar),0,0,sw,sh)
     rail:Hide()
     ui.backdrop(rail,"crest",0,0,sw,m.crestHeight)
@@ -82,8 +85,15 @@ local function drawerBar(ui,opts,db,layout,toggleDrawer)
     local rule = fill(rail,(sw-m.sideRule)/2,m.sideTotalY-2,m.sideRule,1,c.gold,"ARTWORK")
     local vertical = fill(rail,0,0,m.progress,sh,c.mint,"OVERLAY")
     if opts.progressClick then
-        bar.progressButton = button(bar,0,0,91,B,opts.progressClick)
+        bar.progressButton = button(bar,0,0,countWidth,B,opts.progressClick)
         bar.progressButton:Hide()
+    end
+    if opts.journalClick then
+        local journal = button(bar,gearX-B,0,B,B,opts.journalClick)
+        journal.tip = L("Open journal")
+        ui.bezel(journal,"button")
+        symbol(journal,"\238\128\154",0,0,B,B,"gear",c.white)
+        bar.journalButton = journal
     end
     local spin
     local settings = button(bar,gearX,0,B,B,function()
@@ -200,6 +210,7 @@ local function drawerBar(ui,opts,db,layout,toggleDrawer)
             end
         end
         if side then
+            if self.journalButton then self.journalButton:SetPoint("TOPLEFT",inset+(sw-B)/2,3*B+m.sideBottom-sh-inset) end
             settings:SetPoint("TOPLEFT",inset+(sw-B)/2,2*B+m.sideBottom-sh-inset)
             toggle:SetPoint("TOPLEFT",inset+(sw-B)/2,B+m.sideBottom-sh-inset)
         end
@@ -221,13 +232,14 @@ local function drawerBar(ui,opts,db,layout,toggleDrawer)
         self.caseTop,self.caseBottom = y0,cap-y0
         housing(case,y0,cap-y0,true,nil,not self.expanded)
         if not side then
+            if self.journalButton then self.journalButton:SetPoint("TOPLEFT",rim+gearX-B,-y0) end
             settings:SetPoint("TOPLEFT",rim+gearX,-y0)
             toggle:SetPoint("TOPLEFT",rim+W-B-1,-y0)
             brand:SetText(case and opts.brand:gsub(" ","") or opts.brand)
             brand:SetJustifyH(case and "CENTER" or "LEFT")
             brand:SetPoint("TOPLEFT",case and rim+81 or inset+m.barTitleInset,-y0)
-            brand:SetWidth(case and W-162 or gearX-m.barTitleInset-104)
-            count:SetPoint("TOPLEFT",case and rim+8 or inset+gearX-102,-y0)
+            brand:SetWidth(case and W-162-(opts.journalClick and B or 0) or titleWidth)
+            count:SetPoint("TOPLEFT",case and rim+8 or inset+countX,-y0)
             count:SetJustifyH(case and "LEFT" or "RIGHT")
         end
         self:SetMeter(self.ratio or 0)
