@@ -4,4 +4,4 @@ toc:close()
 assert(manifest:match("## X%-Curse%-Project%-ID: (%d+)") == "1880586", "wrong CurseForge project")
 
 local check = dofile("tests/coverage.lua")
-check("SwicUI", {"tests/run.lua","tests/inline.lua","tests/motion.lua","tests/actions.lua","tests/themes.lua","tests/settings.lua","tests/style.lua","tests/ornaments.lua","tests/menu.lua"})
+check("SwicUI", {"tests/run.lua","tests/inline.lua","tests/motion.lua","tests/actions.lua","tests/themes.lua","tests/settings.lua","tests/style.lua","tests/ornaments.lua","tests/menu.lua","tests/inspect.lua"})

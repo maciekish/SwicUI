@@ -12,6 +12,21 @@ into `_forever_/Interface/AddOns`. The path must be `SwicUI/SwicUI.toc`, not a
 GitHub source folder. Restart the game after a first install and enable SwicUI
 alongside the addon that uses it.
 
+## Shared group inspection (Forever)
+
+Opt in after login with `SwicUI.inspect.subscribe(function(guid, record) ... end)`.
+One scheduler serves all consumers. It respects manual inspection, combat,
+range and a one-minute cooldown per GUID. `inspect.members()` returns the
+current group by realm-qualified name; `inspect.get(guid)` returns a read-only
+snapshot or nil. A successful callback supplies the request time (`checked`),
+snapshot time (`at`), class, level, assigned role if known, primary talent
+tree and full gear links by slot. Treat ambiguous talents as unknown.
+`inspect.request(token, guid, due)` prioritizes a fresh read at or after the
+given epoch time; `inspect.cancel(token)` releases that reservation. Keep
+host decisions outside the scanner. Account-wide `SwicUIInspectDB` stores
+the last successful data for up to seven days. A cached record is never
+evidence of a fresh inspection.
+
 ## Separate settings windows
 
 Pass `standalone=true` to replace the checklist tab strip with a gear button.
