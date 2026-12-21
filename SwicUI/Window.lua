@@ -63,7 +63,7 @@ local function drawerBar(ui,opts,db,layout,toggleDrawer)
     ui.bezel(bar,"bar")
     local housing = UI.housing(bar)
     local trim = ui.place(CreateFrame("Frame",nil,bar),0,0,W,H)
-    ui.corners(trim,W)
+    local placeTrim = ui.corners(trim)
     ui.logo(trim,m.barInset,math.ceil((H-m.drawerLogo)/2)-1,m.drawerLogo)
     local gearX = W-2*B-2
     local brand = label(bar,m.barTitleInset,0,gearX-m.barTitleInset-104,B,"barTitle",c.gold,"LEFT",opts.brand)
@@ -75,7 +75,7 @@ local function drawerBar(ui,opts,db,layout,toggleDrawer)
     local rail = ui.place(CreateFrame("Frame",nil,bar),0,0,sw,sh)
     rail:Hide()
     ui.backdrop(rail,"crest",0,0,sw,m.crestHeight)
-    ui.corners(rail,sw)
+    local placeRailTrim = ui.corners(rail)
     ui.logo(rail,(sw-m.sideLogo)/2,m.barInset,m.sideLogo)
     local done = label(rail,0,m.sideDoneY,sw,m.sideCountH,"railCount",c.white,"CENTER")
     local total = label(rail,0,m.sideTotalY,sw,m.sideCountH,"railTotal",c.dim,"CENTER")
@@ -121,6 +121,8 @@ local function drawerBar(ui,opts,db,layout,toggleDrawer)
         progress:SetShown(ratio>0 and not bar.side and not ui.theme.housing)
         vertical:SetShown(ratio>0 and bar.side~=nil)
         if bar.side then
+            local pad = ratio>0 and m.progress or 0
+            placeRailTrim(false,bar.side=="RIGHT" and pad or 0,bar.side=="LEFT" and pad or 0)
             local height = math.max(1,sh*ratio)
             vertical:SetPoint("TOPLEFT",bar.side=="LEFT" and sw-m.progress or 0,height-sh)
             vertical:SetSize(m.progress,height)
@@ -146,7 +148,7 @@ local function drawerBar(ui,opts,db,layout,toggleDrawer)
         done:SetText(state.loading and "…" or tostring(n))
         total:SetText(state.loading and "" or tostring(state.total))
         rule:SetShown(not state.loading)
-        self.ratio = not state.loading and n/math.max(1,state.total) or 0
+        self.ratio = not state.hideProgress and not state.loading and n/math.max(1,state.total) or 0
         meter()
     end
     function bar:RefreshTheme()
@@ -209,6 +211,8 @@ local function drawerBar(ui,opts,db,layout,toggleDrawer)
         local below = self:GetBottom()
         local above = UIParent:GetHeight()/scale-self:GetTop()
         self.growsUp = not side and (dock=="BOTTOM" or (below < 600 and above > below))
+        -- The inlays belong on the outer edge, opposite the drawer seam.
+        placeTrim(self.growsUp)
         self.room = side and UIParent:GetHeight()/scale or (self.growsUp and above or below)
         local y0 = inset+(self.growsUp and 0 or cap)
         self.caseTop,self.caseBottom = y0,cap-y0
@@ -432,7 +436,7 @@ function UI.new(opts,db)
     end
     top:SetScript("OnDragStop",stopMoving)
     ui.backdrop(top,opts.sidebar and "drawer" or "window",0,0,W,H)
-    ui.corners(top,W)
+    ui.corners(top)
     local logo = place(CreateFrame("Frame",nil,top),0,0,W,H)
     ui.logo(logo,m.logoInset,math.floor((H-m.logo)/2)-1,m.logo)
     local title = label(top,m.titleInset,H/2-26,W-m.titleInset-96,26,"title",gold,"LEFT",opts.brand)
@@ -805,7 +809,7 @@ function UI.new(opts,db)
             self.progressButton:SetShown(not drawer and state.progressTip~=nil)
             subtitle:SetTextColor(unpack(state.progressTip and gold or white))
         end
-        progress:SetShown(not drawer and not theme.housing and state.total > state.missing)
+        progress:SetShown(not state.hideProgress and not drawer and not theme.housing and state.total > state.missing)
         progress:SetWidth(math.max(1,W*(state.total-state.missing)/math.max(1,state.total)))
     end
     function f:IsClosing() return closing end

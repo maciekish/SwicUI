@@ -45,7 +45,7 @@ local single = {crest={.65,.785,0,70/88},window={0,1,0,1},drawer=metrics.drawerC
 local atlas = {crest={.468,.603,.5,.5+70/176},window={0,1,0,.5},drawer={0,1,.5+24/176,.5+66/176},takeoff={0,.86,0,.5}}
 local presets = {}
 UI.themes = presets
--- Ornament codes are mirrored vector corners in Symbols.ttf. The host can
+-- Ornament codes also select mirrored inlays in Corners.tga. The host can
 -- provide its own two landscapes for Default, including an uncluttered bar.
 local function add(id,name,colors,ornament,serif,sky)
     colors.tick = rgb("70FF9C")

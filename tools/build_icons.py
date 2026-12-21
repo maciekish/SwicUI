@@ -1,7 +1,8 @@
-"""Build SwicUI's original TrueType UI symbols: python3 tools/build_icons.py (fonttools)."""
+"""Build SwicUI's original symbols and inlays: python3 tools/build_icons.py (fonttools, Pillow)."""
 from math import cos, sin, pi, tau
 from pathlib import Path
 
+from PIL import Image, ImageDraw
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 
@@ -95,12 +96,17 @@ for i, code in enumerate("opqrstu", 1):
     save(code, "gear%d" % i)
 
 # Mirrored corner inlays: stepped masonry, bevel, leaf and a split quill.
+# Use the same outlines for a four-cell alpha atlas. A font's side bearings
+# are not a reliable edge anchor across clients. Keep the old glyphs for hosts.
+inlays = Image.new("L", (1024, 256))
+draw = ImageDraw.Draw(inlays)
 for i, shape in enumerate([
     [(0,0),(0,405),(405,405),(405,345),(115,345),(115,290),(60,290),(60,0)],
     [(0,105),(0,405),(300,405),(244,338),(77,338),(77,171)],
     [(0,0),(0,405),(405,405),(195,350),(75,286)],
     [(0,0),(0,405),(405,405),(100,345),(194,211),(60,305)],
 ]):
+    draw.polygon([(i*256 + round(x*255/405), 255-round(y*255/405)) for x,y in shape], fill=255)
     for j,side in enumerate([1,-1]):
         polygon([((x-405)*side,y) for x,y in shape], .025)
         save(str(2+i*2+j), "corner%d%d" % (i,j))
@@ -191,4 +197,8 @@ fb.setupPost()
 fb.setupMaxp()
 fb.setupHead(created=3800000000, modified=3800000000)
 fb.font.recalcTimestamp = False
-fb.save(Path(__file__).resolve().parents[1]/"SwicUI"/"Media"/"Symbols.ttf")
+media = Path(__file__).resolve().parents[1]/"SwicUI"/"Media"
+fb.save(media/"Symbols.ttf")
+atlas = Image.new("RGBA", (128, 32), "white")
+atlas.putalpha(inlays.resize(atlas.size, Image.Resampling.BOX))
+atlas.save(media/"Corners.tga")

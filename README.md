@@ -114,6 +114,7 @@ end)
   `true` in the corresponding `completed[key]` for a fading row. With a
   `progressClick(button)` callback, pass `progressTip` in the progress state to
   make the drawer count or window subtitle clickable. Omit the tip to disable it.
+  Set `hideProgress=true` in the same state for a count without a progress bar.
   Use `window.ui.contextMenu(button,generate)` for a themed native menu of
   titles, buttons and submenus. The generator receives the owner and root
   description, as in `MenuUtil.CreateContextMenu`.

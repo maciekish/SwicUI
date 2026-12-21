@@ -278,3 +278,54 @@ for _,o in ipairs(wow.frames) do
 end
 assert(matches==2,"line keys drift during expansion")
 folding.viewport:Fire("OnUpdate",.2)
+
+-- A partly filled top meter must not cover only the first ornament.
+-- Both inlays hug the same content edges regardless of font metrics.
+panel:SetDrawer(true)
+panel:Hide()
+panel:SetTheme("HUNTER")
+local bar=panel.bar
+for _,dock in ipairs({"BOTTOM","TOP","LEFT","RIGHT"}) do
+    db.drawerDock,db.drawerAnchor=dock,dock
+    for _,scale in ipairs({65,75,100,125}) do
+        db.scalePercent=scale
+        panel:Resize()
+        panel:SetTheme("winter")
+        panel:SetTheme("HUNTER")
+        for _,n in ipairs({0,3,10}) do
+            for _,hide in ipairs({false,true}) do
+                panel:SetProgress({total=10,missing=10-n,hideProgress=hide},false)
+                local shown=n>0 and not hide
+                local pad=shown and panel.theme.metrics.progress or 0
+                local corners={}
+                for _,o in ipairs(wow.frames) do
+                    if o.texture==UI.media.."Corners" and o:GetParent():GetParent()==bar and o:IsVisible() then
+                        corners[#corners+1]=o
+                    end
+                end
+                assert(#corners==2,"expected two corner accents")
+                local l,r=corners[1],corners[2]
+                local function same(a,b) assert(math.abs(a-b)<.001,"corner offset at "..dock..": "..a.." vs "..b) end
+                same(l:GetLeft(),bar:GetLeft()+(dock=="RIGHT" and pad or 0))
+                same(r:GetRight(),bar:GetRight()-(dock=="LEFT" and pad or 0))
+                if dock=="BOTTOM" then
+                    same(l:GetBottom(),bar:GetBottom())
+                    assert(l.uv[3]>l.uv[4] and r.uv[3]>r.uv[4],"invert bottom corners")
+                else
+                    same(l:GetTop(),bar:GetTop())
+                    assert(l.uv[3]<l.uv[4] and r.uv[3]<r.uv[4],"restore upright corners")
+                end
+                same(l:GetTop(),r:GetTop())
+                assert(l.uv[1]==r.uv[2] and l.uv[2]==r.uv[1],"use the same mirrored artwork")
+                assert((bar.ratio>0)==shown)
+            end
+        end
+    end
+end
+panel:SetTheme("default")
+for _,o in ipairs(wow.frames) do
+    if o.texture==UI.media.."Corners" and o:GetParent():GetParent()==bar then
+        assert(not o:IsShown(),"corner remained on an undecorated theme")
+    end
+end
+print("PASS: mirrored inlays on all edges with hidden, empty, partial and full meters")

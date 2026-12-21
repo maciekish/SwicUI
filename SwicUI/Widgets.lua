@@ -93,7 +93,7 @@ function UI.widgets(opts,theme)
     theme = theme or UI.resolveTheme(nil,opts)
     local c, m = theme.colors, theme.metrics
     local white,field,edge = c.white,c.field,c.edge
-    local labels, plates, artLayers, ornaments, decorations = {}, {}, {}, {}, {}
+    local labels, plates, artLayers, decorations = {}, {}, {}, {}
     local tip = UI.tooltip
     local L = opts.translate
     -- Keep the design sizes, not the rounded result of the previous zoom.
@@ -204,13 +204,45 @@ function UI.widgets(opts,theme)
         return l
     end
 
-    local function corners(parent,width)
-        for i=1,2 do
-            local size = theme.sizes.corner
-            local x = i==1 and 0 or width-size
-            local glyph = symbol(parent,theme.ornament:sub(i,i),x,0,size,size,"corner",c.trim)
-            ornaments[glyph] = i
+    -- Mirror the ink, not a pair of centered text boxes. Sample inside the
+    -- cell's edge pixels so texture filtering cannot pick up its neighbor.
+    local cells = {["23"]=0, ["45"]=1, ["67"]=2, ["89"]=3}
+    local function corners(parent)
+        local size = math.floor(theme.sizes.corner*.405+.5)
+        local left = parent:CreateTexture(nil,"OVERLAY")
+        local right = parent:CreateTexture(nil,"OVERLAY")
+        for _,t in ipairs({left,right}) do
+            t:SetRoundLayoutToNearestPixel(true)
+            t:SetTexture(UI.media.."Corners")
+            t:SetSize(size,size)
         end
+        local bottom
+        local function paint()
+            local cell = cells[theme.ornament]
+            left:SetShown(cell~=nil)
+            right:SetShown(cell~=nil)
+            if not cell then return end
+            local u,v = (32*cell+.5)/128, (32*cell+31.5)/128
+            local a,b = .5/32,31.5/32
+            if bottom then a,b = b,a end
+            left:SetTexCoord(u,v,a,b)
+            right:SetTexCoord(v,u,a,b)
+            left:SetVertexColor(unpack(c.trim))
+            right:SetVertexColor(unpack(c.trim))
+        end
+        local function position(up, x, inset)
+            if bottom~=up then
+                bottom = up
+                left:ClearAllPoints()
+                right:ClearAllPoints()
+                paint()
+            end
+            left:SetPoint(up and "BOTTOMLEFT" or "TOPLEFT",x or 0,0)
+            right:SetPoint(up and "BOTTOMRIGHT" or "TOPRIGHT",-(inset or 0),0)
+        end
+        decorations[#decorations+1] = paint
+        position(false)
+        return position
     end
 
     local function logo(parent,x,y,d)
@@ -325,7 +357,6 @@ function UI.widgets(opts,theme)
         for label,color in pairs(labels) do label:SetTextColor(unpack(color)) end
         for plate,color in pairs(plates) do plate:SetColorTexture(unpack(color)) end
         for layer,kind in pairs(artLayers) do paintArt(layer,kind) end
-        for glyph,i in pairs(ornaments) do glyph:SetText(theme.ornament:sub(i,i)) end
         for _,paint in ipairs(decorations) do paint(theme) end
         resize()
     end
