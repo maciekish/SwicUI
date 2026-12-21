@@ -446,7 +446,11 @@ function UI.new(opts,db)
     end
     updateEscape()
     local paintFrame = ui.bezel(f,"window")
-    local body = CreateFrame("Frame", nil, f)
+    -- The border extends a pixel beyond the panel. Crop moving contents,
+    -- not that outer pixel, so it stays visible all the way through a slide.
+    local clip = CreateFrame("Frame",nil,f)
+    clip:SetAllPoints(f)
+    local body = CreateFrame("Frame", nil, clip)
     body:SetPoint("TOPLEFT",side,0)
     body:SetPoint("BOTTOMRIGHT",0,0)
     local top = place(CreateFrame("Frame", nil, body), -side,0,W,H)
@@ -547,6 +551,7 @@ function UI.new(opts,db)
         closing = false
         f:SetWidth(outerWidth())
         f:SetScript("OnUpdate",nil)
+        clip:SetClipsChildren(false)
         f:SetClipsChildren(false)
         if not f:IsDeparting() then return interrupted end
         card:Hide()
@@ -595,7 +600,7 @@ function UI.new(opts,db)
         reveal.to = f:GetHeight()
         body:ClearAllPoints()
         body:SetSize(W,reveal.to-cap-base)
-        self:SetClipsChildren(true)
+        clip:SetClipsChildren(true)
         showPage()
         self:SetScript("OnUpdate",pageStep)
     end
@@ -617,7 +622,7 @@ function UI.new(opts,db)
         end
         local t = 0
         local chrome = shifts and to-f.viewport:GetHeight()
-        f:SetClipsChildren(true)
+        clip:SetClipsChildren(true)
         f:SetHeight(math.max(1,from))
         if shifts then f.viewport:SetHeight(from-chrome) end
         f:SetScript("OnUpdate",function(_,elapsed)
