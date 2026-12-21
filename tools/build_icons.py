@@ -184,18 +184,6 @@ polygon([(-302, 2), (-196, 108), (-78, -10), (182, 250),
          (288, 144), (-78, -222)], .065)
 save("\ue019", "badgeCheck")
 
-# Open pages and a split cover. The central gap stays clear at gear size.
-for side in (-1,1):
-    polygon([(side*x,y) for x,y in [
-        (46,246),(147,315),(295,351),(392,344),(392,-192),
-        (290,-196),(158,-225),(46,-282),
-    ]], .13)
-polygon([(-483,241),(-441,259),(-441,-243),(-267,-253),(-128,-292),
-         (0,-351),(128,-292),(267,-253),(441,-243),(441,259),(483,241),
-         (483,-333),(267,-338),(120,-376),(0,-423),(-120,-376),(-267,-338),
-         (-483,-333)], .055)
-save("\ue01a", "journal")
-
 fb = FontBuilder(1000, isTTF=True)
 fb.setupGlyphOrder(list(glyphs))
 fb.setupCharacterMap(cmap)

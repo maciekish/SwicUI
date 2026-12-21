@@ -386,12 +386,33 @@ local prefs={enabled={drawer=true}}
 local host=UI.new({id="JournalTest",tabs={"Main","Settings"},sideDrawers=true,
     open=display,select=display,redraw=display,journalClick=function() opened=opened+1 end},prefs)
 assert(not bar.journalButton)
-for _,dock in ipairs({"TOP","BOTTOM","LEFT","RIGHT","CENTER"}) do
+for i,dock in ipairs({"TOP","BOTTOM","LEFT","RIGHT","CENTER"}) do
+    prefs.scalePercent = i%2==1 and 65 or 125
+    assert(host:SetTheme(i%2==1 and "parchment" or "HUNTER"))
     prefs.drawerDock,prefs.drawerAnchor=dock,dock
     host:Resize()
     host:SetProgress({total=10,missing=8,hideProgress=true},false)
     local b=assert(host.bar.journalButton)
-    assert(b:IsVisible() and b.tip=="Open journal")
+    assert(b:IsVisible() and b.tip=="Open journal" and host.bar:GetScale()==prefs.scalePercent/100)
+    -- A running client may retain an older symbol font across /reload.
+    -- Both pages must be present even if no new glyphs are available.
+    local left,right=false,false
+    for _,piece in ipairs(wow.frames) do
+        if piece:GetParent()==b and piece:IsVisible() then
+            assert(piece.kind~="FontString","book depends on a cached font")
+            if piece.layer=="ARTWORK" and piece.color then
+                for i=1,3 do assert(piece.color[i]==host.theme.colors.white[i]) end
+                assert(piece:GetLeft()>=b:GetLeft() and piece:GetRight()<=b:GetRight())
+                assert(piece:GetBottom()>=b:GetBottom() and piece:GetTop()<=b:GetTop())
+                local spine=(b:GetLeft()+b:GetRight())/2
+                if piece:GetHeight()>8 and piece:GetWidth()>3 then
+                    left=left or piece:GetRight()<spine
+                    right=right or piece:GetLeft()>spine
+                end
+            end
+        end
+    end
+    assert(left and right,"book missing a page")
     local gear=wow.find(function(o) return o:GetParent()==host.bar and o.tip=="Settings" end)
     if host.bar.side then assert(b:GetBottom()>=gear:GetTop())
     else assert(b:GetRight()<=gear:GetLeft()) end
