@@ -90,6 +90,7 @@ end)
   within five physical pixels of an edge or twelve of a center axis, and change
   scale from 65% to 125%. A low bar can grow upward.
   Pass `journalClick(button)` to add a book next to Settings on the drawer.
+  Optionally draw your own artwork with `journalIcon(button)`.
   Opt in with `sideDrawers=true` to convert left and right docks into portrait
   rails. The panel slides inward. Top and bottom win at corners. Drag away
   from the edge to return to a horizontal bar. Escape closes floating windows but leaves drawers open.
@@ -107,7 +108,9 @@ end)
   and `hidden()`. Validation and persistence belong to the host.
 - **Row art.** Return `texture` (a game texture path or FileDataID) and
   `complete=true` from `describe(row)` to overlay a green tick. Use `badgeTexture` instead
-  for a small texture at the lower right of the picture. Omit the
+  for a small texture at the lower right of the picture. Set
+  `textHeightIcon=true` on a two-line row to align the picture with the
+  title and detail text, independent of the badge. Omit the
   texture for the normal symbol. Pass `wholeRows=true` to Render to avoid
   a half-visible badge at the initial scroll position. No item art is bundled in SwicUI.
 - **Context actions.** Return an optional `iconTip` to enable `iconClick(row,button)`

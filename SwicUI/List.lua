@@ -1,4 +1,5 @@
 local _, UI = ...
+UI.textHeightIcon = true
 local actionIcons = {sell="S", stash="T", buy="B", repair="M", confirm="K"}
 
 -- One viewport and a pool of reusable controls per window. Redraws never
@@ -316,8 +317,13 @@ function UI.attachList(f,db)
     local function picture(r,view,indent)
         local icon, side = view.texture,m.rowIconSize
         if f.theme.housing and opts.standalone then icon = nil end
-        local x,y = m.rowIcon+indent,(H-side)/2
+        -- Opt-in two-line portraits line up with the title cap and detail
+        -- baseline. Badges are overlaid and never affect these bounds.
+        local extra = view.textHeightIcon and 2 or 0
+        local x,y = m.rowIcon+indent-extra,(H-side)/2-extra-(view.textHeightIcon and .5 or 0)
+        side = side+2*extra
         if r.iconButton then
+            r.iconButton:SetSize(side,side)
             r.iconButton:SetPoint("TOPLEFT",x,-y)
             configure(r.iconButton,r.title,view.iconTip)
         end
@@ -339,6 +345,8 @@ function UI.attachList(f,db)
         end
         if r.picture then
             if icon then
+                r.pictureBorder:SetSize(side,side)
+                r.picture:SetSize(side-2*m.pictureBorder,side-2*m.pictureBorder)
                 r.pictureBorder:SetPoint("TOPLEFT",x,-y)
                 r.picture:SetPoint("TOPLEFT",x+m.pictureBorder,-y-m.pictureBorder)
                 if r.picture:SetTexture(icon)==false then icon=nil end

@@ -92,19 +92,23 @@ local function drawerBar(ui,opts,db,layout,toggleDrawer)
         local journal = button(bar,gearX-B,0,B,B,opts.journalClick)
         journal.tip = L("Open journal")
         ui.bezel(journal,"button")
-        -- Draw the pages and cover from the spine out. An existing client
-        -- can keep its old symbol font after /reload and show a box instead.
-        local mid = B/2
-        for _,side in ipairs({-1,1}) do
-            local function ink(x,y,w,h)
-                fill(journal,mid+(side<0 and -x-w or x),mid+y,w,h,c.white,"ARTWORK")
+        if opts.journalIcon then
+            opts.journalIcon(journal)
+        else
+            -- Draw the pages and cover from the spine out. An existing client
+            -- can keep its old symbol font after /reload and show a box instead.
+            local mid = B/2
+            for _,side in ipairs({-1,1}) do
+                local function ink(x,y,w,h)
+                    fill(journal,mid+(side<0 and -x-w or x),mid+y,w,h,c.white,"ARTWORK")
+                end
+                ink(1,-6,7,10)
+                ink(3,-7,5,3)
+                ink(1,3,3,2)
+                ink(9,-5,1.5,12)
+                ink(4,5.5,6,1.5)
+                ink(0,6.5,5,1.5)
             end
-            ink(1,-6,7,10)
-            ink(3,-7,5,3)
-            ink(1,3,3,2)
-            ink(9,-5,1.5,12)
-            ink(4,5.5,6,1.5)
-            ink(0,6.5,5,1.5)
         end
         bar.journalButton = journal
     end

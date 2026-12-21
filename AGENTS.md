@@ -18,6 +18,15 @@ Read the applicable local coding rules, this guide and the consuming code first.
   with tools/build_icons.py, keep the source and font together, and retain
   Inter's license. Do not replace a screenshot with a generated mockup.
 
+## List ordering
+
+- Show the newest record first in time-based lists by default. In drawers
+  docked left, right or bottom, newest goes at the top. When docked to the
+  top, newest goes at the bottom. Keep the latest edge visible on open,
+  allow scrolling toward older entries, and test re-docking in both directions.
+- Preserve an explicit user sort. Chat transcripts and lists whose meaning
+  requires a particular order (such as roll scores) keep that natural order.
+
 ## Mandatory verification
 
 1. Before a bug fix, reproduce it with a failing test. Add a behavioral test for

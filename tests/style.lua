@@ -419,4 +419,25 @@ for i,dock in ipairs({"TOP","BOTTOM","LEFT","RIGHT","CENTER"}) do
     b:Click()
 end
 assert(opened==5 and not host:IsShown())
+local drawn
+local custom=UI.new({id="CustomJournal",tabs={"Main","Settings"},sideDrawers=true,
+    open=display,select=display,redraw=display,journalClick=function() opened=opened+1 end,
+    journalIcon=function(button) assert(not drawn); drawn=button end},{enabled={drawer=true}})
+assert(drawn and drawn==custom.bar.journalButton)
+drawn:Click()
+assert(opened==6)
 print("PASS opt-in journal action on all drawer edges")
+
+-- A host can opt into portraits spanning the two-line text block.
+custom:Show()
+custom:Layout(1,true)
+local pictureRow={key="artwork",name="Artwork",label="Artwork",detail="Date",texture="Test",textHeightIcon=true}
+local function renderPicture()
+    custom:Render({{key="art",rows={pictureRow}}},{compact=true,start=0})
+    return wow.find(function(row) return row.data and row.data.key=="artwork" end)
+end
+local art=renderPicture()
+assert(art.picture:GetWidth()==26 and art.picture:GetHeight()==26,"two-line portrait")
+assert(art:GetTop()-art.picture:GetTop()==7.5)
+pictureRow.textHeightIcon=nil
+assert(renderPicture().picture:GetHeight()==22,"portrait size leaked to another row")
