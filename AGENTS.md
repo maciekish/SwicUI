@@ -29,7 +29,11 @@ Read the applicable local coding rules, this guide and the consuming code first.
 
 ## Mandatory verification
 
-1. Before a bug fix, reproduce it with a failing test. Add a behavioral test for
+1. Require automated behavioral tests for every new feature, change and
+   regression, including visual interactions, sorting, navigation and
+   compatibility fixes. Do not ship a behavior change without tests for
+   the new expectation and its edge cases. Keep regression tests in CI.
+   Before a bug fix, reproduce it with a failing test. Add a behavioral test for
    every new function or callback, including a failure or edge case. Assert the
    visible result, saved state or event effect, not merely that it returned.
 2. Run `lua5.1 tests/check.lua` from the root with luac5.1 on PATH. The gate
