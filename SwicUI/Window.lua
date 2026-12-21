@@ -49,6 +49,7 @@ local function drawerBar(ui,opts,db,layout,toggleDrawer)
     bar:EnableMouse(true)
     bar:RegisterForDrag("LeftButton")
     local outline = fill(bar,-m.frame,-m.frame,W+2*m.frame,H+2*m.frame,c.edge)
+    outline:SetPoint("BOTTOMRIGHT",m.frame,-m.frame)
     local railCase = ui.place(bar:CreateTexture(nil,"BACKGROUND"),0,0,m.sideWidth,m.sideHeight)
     railCase:SetTexture(UI.instrumentTheme.housing.texture)
     railCase:SetTexCoord(0,76/256,58/256,70/256)
@@ -124,7 +125,9 @@ local function drawerBar(ui,opts,db,layout,toggleDrawer)
             vertical:SetPoint("TOPLEFT",bar.side=="LEFT" and sw-m.progress or 0,height-sh)
             vertical:SetSize(m.progress,height)
         else
-            progress:SetPoint("TOPLEFT",inset,-inset+(bar.growsUp and 0 or m.progress-H))
+            progress:ClearAllPoints()
+            if bar.growsUp then progress:SetPoint("TOPLEFT",inset,-inset)
+            else progress:SetPoint("BOTTOMLEFT",inset,inset) end
             progress:SetSize(math.max(1,W*ratio),m.progress)
         end
     end
@@ -167,7 +170,6 @@ local function drawerBar(ui,opts,db,layout,toggleDrawer)
         local width,height = (side and sw or W)+2*rim,(side and sh or H+cap)+2*inset
         self:SetSize(width,height)
         outline:SetShown(inset==0)
-        outline:SetSize(width+2*m.frame,height+2*m.frame)
         -- Let the silhouette show through, backing just the inner lip.
         local lip = inset>0 and inset-2 or (side and ui.theme.housing and 5 or 0)
         railCase:SetShown(side and ui.theme.housing~=nil)
@@ -363,19 +365,40 @@ function UI.new(opts,db)
         caseSize()
     end
     f:SetScript("OnSizeChanged",caseSize)
+    local function background(offset, color, layer)
+        local tex = f:CreateTexture(nil, layer)
+        tex:SetRoundLayoutToNearestPixel(true)
+        tex:SetPoint("TOPLEFT", -offset, offset)
+        tex:SetPoint("BOTTOMRIGHT", offset, -offset)
+        tex:SetColorTexture(unpack(color))
+        return tex
+    end
+    local shadow = background(m.shadow, c.shadow, "BACKGROUND")
+    shadow:SetShown(not drawer)
+    local border = background(m.frame, edge, "BORDER")
+    local canvas = background(0, night, "ARTWORK")
     position = function()
         -- Saved offsets are UIParent units even when the panel is scaled.
         local anchor, scale = db.anchor or "LEFT", f:GetScale()
         f:ClearAllPoints()
         f:SetClampedToScreen(not drawer)
+        local join
         if drawer then
             bar:Place()
+            join = bar.side or (bar.growsUp and "BOTTOM" or "TOP")
             if bar.side then alignSide()
-            elseif bar.growsUp then f:SetPoint("BOTTOM",bar,"TOP",0,0)
-            else f:SetPoint("TOP",bar,"BOTTOM",0,0) end
+            else
+                -- Follow both snapped corners; a second center can round a pixel away.
+                local other = bar.growsUp and "TOP" or "BOTTOM"
+                f:SetPoint(join.."LEFT",bar,other.."LEFT",0,0)
+                f:SetPoint(join.."RIGHT",bar,other.."RIGHT",0,0)
+            end
         else
             f:SetPoint(anchor, UIParent, anchor, (db.x or (42+opts.slot*40))/scale, (db.y or (32-opts.slot*40))/scale)
         end
+        -- The panel draws above the bar. Keep the shared edge off its meter.
+        border:SetPoint("TOPLEFT",join=="LEFT" and 0 or -m.frame,join=="TOP" and 0 or m.frame)
+        border:SetPoint("BOTTOMRIGHT",join=="RIGHT" and 0 or m.frame,join=="BOTTOM" and 0 or -m.frame)
     end
     position()
     -- Escape closes floating panels, never a pinned drawer behind another UI.
@@ -390,17 +413,6 @@ function UI.new(opts,db)
         if not drawer then UISpecialFrames[#UISpecialFrames+1] = name end
     end
     updateEscape()
-    local function background(offset, color, layer)
-        local tex = f:CreateTexture(nil, layer)
-        tex:SetPoint("TOPLEFT", -offset, offset)
-        tex:SetPoint("BOTTOMRIGHT", offset, -offset)
-        tex:SetColorTexture(unpack(color))
-        return tex
-    end
-    local shadow = background(m.shadow, c.shadow, "BACKGROUND")
-    shadow:SetShown(not drawer)
-    local border = background(m.frame, edge, "BORDER")
-    local canvas = background(0, night, "ARTWORK")
     local paintFrame = ui.bezel(f,"window")
     local body = CreateFrame("Frame", nil, f)
     body:SetPoint("TOPLEFT",side,0)
@@ -609,6 +621,10 @@ function UI.new(opts,db)
         if not drawer then
             f:ClearAllPoints()
             f:SetPoint("CENTER",UIParent,"BOTTOMLEFT",x,y)
+        elseif not bar.side and card:GetWidth()~=W then
+            -- Allow a narrower departure card to fold toward the center.
+            f:ClearAllPoints()
+            f:SetPoint(bar.growsUp and "BOTTOM" or "TOP",bar,bar.growsUp and "TOP" or "BOTTOM",0,0)
         end
         f:SetScript("OnUpdate",function(_,elapsed)
             t = t+elapsed*rate

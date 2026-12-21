@@ -92,6 +92,45 @@ panel=UI.new({id="Instrument",tabs={"List","Options"},standalone=true,sideDrawer
     open=display,select=display,redraw=display},db)
 display()
 local width, height=panel:GetSize()
+-- The dialog draws above the bar. Even a one-unit border across the join
+-- will obscure the meter, although the frame coordinates themselves match.
+local function drawerJoin(dock)
+    db.drawerDock,db.drawerAnchor=dock,dock
+    panel:Resize()
+    panel:SetProgress({missing=3,total=17},true)
+    local bar = panel.bar
+    local border = wow.find(function(o) return o:GetParent()==panel and o.layer=="BORDER" end)
+    local meter = wow.find(function(o)
+        return o.layer=="OVERLAY" and o.kind=="Texture" and o.color and
+            (o:GetParent()==bar or o:GetParent():GetParent()==bar)
+    end)
+    local function same(a,b)
+        assert(math.abs(a-b)<.001,"drawer edge mismatch at "..dock)
+    end
+    if dock=="LEFT" then same(border:GetLeft(),meter:GetRight())
+    elseif dock=="RIGHT" then same(border:GetRight(),meter:GetLeft())
+    else
+        if bar.growsUp then same(border:GetBottom(),meter:GetTop())
+        else same(border:GetTop(),meter:GetBottom()) end
+        local outline = wow.find(function(o) return o:GetParent()==bar and o.layer=="BACKGROUND" end)
+        same(border:GetLeft(),outline:GetLeft())
+        same(border:GetRight(),outline:GetRight())
+        -- Refer to both snapped edges rather than rounding a second center.
+        local edge = bar.growsUp and "BOTTOM" or "TOP"
+        local other = bar.growsUp and "TOP" or "BOTTOM"
+        for i,side in ipairs({"LEFT","RIGHT"}) do
+            local point,relative,to,x,y = panel:GetPoint(i)
+            assert(point==edge..side and relative==bar and to==other..side and x==0 and y==0,
+                "drawer must follow the snapped "..side.." edge")
+        end
+    end
+end
+for scale=65,125,5 do
+    db.scalePercent=scale
+    for _,dock in ipairs({"TOP","BOTTOM","LEFT","RIGHT","CENTER"}) do drawerJoin(dock) end
+end
+db.scalePercent=75
+panel:Resize()
 for _,dock in ipairs({"TOP","BOTTOM","LEFT","RIGHT"}) do
     db.drawerDock,db.drawerAnchor=dock,dock
     assert(panel:SetTheme("fms"))

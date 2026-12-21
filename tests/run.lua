@@ -166,7 +166,7 @@ for _,uiScale in ipairs({.64,1,1.25}) do
     assert(a.db.drawerAnchor=="CENTER" and a.db.drawerX~=0 and a.db.drawerY~=0)
     dock(f.bar,f.bar,800-12*px,h)
     checkEdges()
-    assert(a.db.drawerAnchor=="BOTTOM" and a.db.drawerX==0 and f:GetPoint()=="BOTTOM")
+    assert(a.db.drawerAnchor=="BOTTOM" and a.db.drawerX==0 and f:GetPoint()=="BOTTOMLEFT")
     dock(f.bar,f.bar,800-13*px,450+12*px)
     assert(a.db.drawerAnchor=="CENTER" and a.db.drawerX~=0 and a.db.drawerY==0)
 end
@@ -262,7 +262,9 @@ end
 for _,host in ipairs({a,b}) do
     host.f:Animate(badge,"Saved")
     step(host.f,.4);assert(host.f:IsDeparting())
+    assert(host.f:GetWidth()==240,"drawer anchors must release for a narrower badge")
     host.open();assert(not host.f:IsDeparting())
+    if host==a then checkEdges() end
     host.f:Animate(badge,"Saved",2.65)
     step(host.f,2.3);assert(host.f:IsDeparting())
     step(host.f,.36);assert(not host.f:IsShown())
