@@ -1,7 +1,7 @@
 local _, UI = ...
 -- This is the only exported global. All UI state belongs to individual windows.
 SwicUI = UI
-UI.version = "1.9.2"
+UI.version = "1.10.0"
 
 function UI.scalePercent(value)
     return math.max(65, math.min(125, 5*math.floor((tonumber(value) or 75)/5 + .5)))

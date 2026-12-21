@@ -27,6 +27,22 @@ host decisions outside the scanner. Account-wide `SwicUIInspectDB` stores
 the last successful data for up to seven days. A cached record is never
 evidence of a fresh inspection.
 
+## Silent addon messages (Forever)
+
+Call `SwicUI.share.subscribe(scope, topic, function(data, channel, sender) ... end)`
+after login. It returns whether registration succeeded. An empty scope uses the
+shared SwicUI channel. For host-specific messages choose a stable alphanumeric
+scope of up to 8 characters. Topics are 1–24 alphanumeric characters.
+
+Use `SwicUI.share.send(scope, topic, channel, data)` with a nonempty string,
+no control characters and at most 230 bytes including the topic and colon.
+Supported routes are GUILD, PARTY and INSTANCE_CHAT for dungeon parties.
+Choose the current route; never retry on a different audience. A true
+result means the client accepted the message, not that a peer received it.
+On failure the second result may contain the client error code. The library
+allows one send per scope and channel per second. Hosts own queues, settings,
+validation and persistence. Treat all incoming reports as untrusted.
+
 ## Separate settings windows
 
 Pass `standalone=true` to replace the checklist tab strip with a gear button.

@@ -4,7 +4,7 @@
 ## Author: maciekish
 ## X-Curse-Project-ID: 1880586
 ## X-Website: https://github.com/maciekish/SwicUI
-## Version: 1.9.2
+## Version: 1.10.0
 ## SavedVariables: SwicUIInspectDB
 
 Themes.lua
@@ -12,6 +12,7 @@ Ornaments.lua
 Housing.lua
 Core.lua
 Inspect.lua
+Share.lua
 Widgets.lua
 Window.lua
 Inline.lua
