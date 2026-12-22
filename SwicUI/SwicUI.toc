@@ -5,7 +5,7 @@
 ## X-Curse-Project-ID: 1880586
 ## X-Website: https://github.com/maciekish/SwicUI
 ## Version: 1.10.0
-## SavedVariables: SwicUIInspectDB
+## SavedVariables: SwicUIInspectDB, SwicUIThemeDB
 
 Themes.lua
 Ornaments.lua

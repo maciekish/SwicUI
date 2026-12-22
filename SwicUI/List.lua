@@ -205,7 +205,7 @@ function UI.attachList(f,db)
         end)
         r.separator = fill(r,m.padding,H-1,W-2*m.padding,1,c.rule)
         r.icon = symbol(r,"C",m.rowIcon,9,m.rowIconSize,m.rowIconSize,"status",white)
-        if opts.iconClick and not passive then
+        if opts.iconClick and (not passive or f.paintSnapshot) then
             r.iconButton = button(r,0,0,m.rowIconSize,m.rowIconSize,iconClick)
             r.iconButton:RegisterForClicks("LeftButtonUp","RightButtonUp")
         end
@@ -518,6 +518,7 @@ function UI.attachList(f,db)
         o:EnableMouse(enabled)
         if o.modify then
             if o.iconButton then o.iconButton:EnableMouse(enabled) end
+            if o.clean then o.clean:EnableMouse(enabled); o.art:EnableMouse(enabled) end
             o.modify:EnableMouse(enabled); o.remove:EnableMouse(enabled)
             o.info:EnableMouse(enabled); o.waypoint:EnableMouse(enabled); o.action:EnableMouse(enabled)
         end
@@ -545,7 +546,9 @@ function UI.attachList(f,db)
         end
         if #ghosts==0 and #incoming==0 then viewport:SetScript("OnUpdate",nil) end
     end
-    cancelTransition = function()
+    local pages
+    cancelTransition = function(hidden)
+        if pages then pages:finish(hidden) end
         clearGhosts()
         if f.CancelListSlide then f:CancelListSlide() end
     end
@@ -558,12 +561,11 @@ function UI.attachList(f,db)
         if not copy then
             copy = makeRow(true)
             copy:SetFrameLevel(content:GetFrameLevel()+10)
-            copy:EnableMouse(false)
-            copy.modify:EnableMouse(false); copy.remove:EnableMouse(false)
-            copy.info:EnableMouse(false); copy.waypoint:EnableMouse(false); copy.action:EnableMouse(false)
             ghostPool[#ghostPool+1] = copy
         end
         paint(copy,r.data,y,nested)
+        if f.paintSnapshot then f:paintSnapshot(copy) end
+        incomingMouse(copy,false)
         copy.data = nil
         copy:SetAlpha(1)
         if completed and not completed[r.data.key] then return copy end
@@ -623,6 +625,7 @@ function UI.attachList(f,db)
 
     function f:Render(groups,view)
         if not motion then
+            pages = UI.pageMotion(f,rows,headers,empty,snapshotRow,snapshotHeader,incomingMouse)
             motion = UI.foldMotion(f,content,rows,headers,makeRow,paint,makeHeader)
             f:HookScript("OnHide",motion.finish)
         end
@@ -631,6 +634,7 @@ function UI.attachList(f,db)
         for _,o in ipairs(incoming) do fading[o] = o:GetAlpha(); o:SetAlpha(1); incomingMouse(o,true) end
         incoming = {}
         if not view.shrinking then clearGhosts() end
+        pages:before(view)
         local compact, shrinking, start = view.compact, view.shrinking, view.start
         folds = query ~= "" and searchFolds or view.folds or folds
         if query ~= "" then groups = UI.search(groups,query,L) end
@@ -759,7 +763,7 @@ function UI.attachList(f,db)
             travel = height-2*m.scrollInset-thumb:GetHeight()
             scrollTo(scroll or offset,true)
         end
-        motion.layout(y)
+        motion.layout(y,view.scroll)
         if f.inline then f.inline:Sync() end
         if shrinking then
             for i=#ghosts,1,-1 do
@@ -780,6 +784,7 @@ function UI.attachList(f,db)
             else viewport:SetScript("OnUpdate",nil) end
             f:Slide(oldHeight,f:GetHeight(),shifts)
         end
+        pages:after()
         bindActions()
     end
 end

@@ -137,3 +137,116 @@ function UI.foldMotion(f,content,rows,headers,makeRow,paint,makeHeader)
     end
     return motion
 end
+
+-- Sidebars and tabs provide their own order. A host with drill-down
+-- navigation only needs to pass its stack depth to Render.
+function UI.pageMotion(f,rows,headers,empty,snapshotRow,snapshotHeader,mouse)
+    local v = f.viewport
+    local page,order,depth,slide,blank
+    local motion = {}
+
+    local function restore(keepOutgoing)
+        for i=#slide.parts,1,-1 do
+            local part=slide.parts[i]
+            if keepOutgoing and part.outgoing then break end
+            local o=part.object
+            if part.outgoing then o:Hide()
+            elseif o~=empty then mouse(o,true) end
+            o:SetAlpha(1)
+            o:SetPoint("TOPLEFT",part.x,part.y)
+            slide.parts[i]=nil
+        end
+    end
+
+    function motion:finish(hidden)
+        if hidden then page,order,depth=nil,nil,nil end
+        if not slide then return end
+        v:SetScript("OnUpdate",nil)
+        restore(false)
+        slide=nil
+    end
+
+    local function step(_,dt)
+        slide.age = math.min(1,slide.age+dt/.2)
+        if slide.age==1 then motion:finish(); return end
+        local remaining = (1-slide.age)^3
+        local travel = slide.direction*v:GetWidth()
+        for _,part in ipairs(slide.parts) do
+            local o = part.object
+            local dx = travel*remaining
+            if part.outgoing then
+                dx = dx-travel
+                o:SetAlpha(.45+.55*remaining)
+            end
+            o:SetPoint("TOPLEFT",part.x+dx,part.y)
+        end
+    end
+
+    local function collect(outgoing,scroll)
+        for _,pool in ipairs({rows,headers,{empty}}) do
+            for _,o in pairs(pool) do
+                if o:IsShown() then
+                    local _,_,_,x,y=o:GetPoint()
+                    local top = -y-scroll
+                    if top<v:GetHeight() and top+o:GetHeight()>0 then
+                        local part=o
+                        if outgoing then
+                            if pool==rows then
+                                local h=headers[o.groupKey]
+                                part=snapshotRow(o,top,h and h:GetHeight()==UI.subheaderHeight,{})
+                            elseif pool==headers then
+                                part=snapshotHeader(o,top)
+                            else
+                                blank=blank or f.ui.label(empty:GetParent(),x,0,empty:GetWidth(),
+                                    empty:GetHeight(),"empty",f.theme.colors.mint,"CENTER")
+                                blank:SetText(empty:GetText())
+                                blank:Show()
+                                part=blank
+                            end
+                            y=-top
+                        elseif o~=empty then
+                            mouse(o,false)
+                        end
+                        local items=slide.parts
+                        items[#items+1]={object=part,x=x,y=y,outgoing=outgoing}
+                    end
+                end
+            end
+        end
+    end
+
+    function motion:before(view)
+        local nextDepth = view.depth or 0
+        if slide and page==f.listPage and depth==nextDepth and not view.shrinking and not view.compact then
+            -- A new roll or clock tick can repaint the incoming list mid-slide.
+            restore(true)
+            return
+        end
+        self:finish()
+        local direction
+        if page and f.listPage then
+            if page~=f.listPage then direction=f.listOrder>order and 1 or -1
+            elseif nextDepth~=depth then direction=nextDepth>depth and 1 or -1 end
+        end
+        page,order,depth=f.listPage,f.listOrder,nextDepth
+        if not direction or not f:IsVisible() or view.compact or view.shrinking then return end
+        if C_CVar and C_CVar.GetCVarBool then
+            local ok,reduced=pcall(C_CVar.GetCVarBool,"reducedMotion")
+            if ok and reduced then return end
+        end
+        slide={direction=direction,parts={},age=0}
+        collect(true,v:GetVerticalScroll())
+    end
+
+    function motion:after()
+        if not slide then return end
+        local scroll=v:GetVerticalScroll()
+        local delta=(slide.scroll or 0)-scroll
+        for _,part in ipairs(slide.parts) do part.y=part.y+delta end
+        slide.scroll=scroll
+        collect(false,scroll)
+        step(v,0)
+        v:SetScript("OnUpdate",step)
+    end
+    return motion
+end

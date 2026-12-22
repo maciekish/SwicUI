@@ -180,3 +180,68 @@ function UI.resolveTheme(id,opts,out)
     out.drawerBackground = def ~= UI.instrumentTheme and (def.drawerBackground or opts.drawerBackground or out.background) or nil
     return out
 end
+
+-- Only explicit picks publish a theme. Restoring a window, changing
+-- character or painting the companion settings window must never publish.
+local bindings = {}
+local function shareable(id)
+    return byID[id] and id~="fms"
+end
+
+function UI.bindThemes(host,settings,db,class,changed)
+    if type(SwicUIThemeDB)~="table" then SwicUIThemeDB={} end
+    local saved = SwicUIThemeDB
+    if type(saved.enabled)~="table" then saved.enabled={} end
+    local key,L = host.options.id,settings.options.translate
+    local sync = {follow=db.classTheme==true}
+    bindings[key] = sync
+
+    function sync:Row()
+        return {key="themeSync",label=L("Use global theme"),on=saved.enabled[key]==true,
+            detail="SwicUI",tip=L("Follow the last theme picked in any SwicUI add-on. Turn off to restore this add-on's own theme.")}
+    end
+
+    function sync:Apply(initial)
+        local shared = saved.enabled[key]==true
+        local source = shared and saved or db
+        local id = shared and saved.id or db.theme
+        self.follow = source.classTheme==true
+        if self.follow and UI.variants[class] then
+            id = type(id)=="string" and id:match(":art$") and UI.variants[class].id or class
+        end
+        if not byID[id] then id="default" end
+        host:SetTheme(id,true)
+        settings:SetTheme(id,true)
+        if changed and not initial then changed() end
+    end
+
+    function sync:Toggle()
+        local enable = saved.enabled[key]~=true
+        if enable and not shareable(saved.id) then
+            saved.id = shareable(host.theme.id) and host.theme.id or "default"
+            saved.classTheme = self.follow
+        end
+        saved.enabled[key] = enable
+        self:Apply()
+    end
+
+    function sync:Pick(id,follow)
+        if not byID[id] then return end
+        -- An instrument panel is private to the host that unlocked it.
+        if not shareable(id) then saved.enabled[key]=false end
+        if saved.enabled[key]~=true then db.theme,db.classTheme=id,follow end
+        if shareable(id) then
+            saved.id,saved.classTheme=id,follow==true
+            for other,binding in pairs(bindings) do
+                if other~=key and saved.enabled[other]==true then binding:Apply() end
+            end
+        end
+        self:Apply()
+    end
+
+    if saved.enabled[key]==true then
+        if shareable(saved.id) then sync:Apply(true)
+        else saved.enabled[key]=false end
+    end
+    return sync
+end

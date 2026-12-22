@@ -1,0 +1,56 @@
+local wow=dofile("tests/wow.lua")
+local UI=wow.loadAddon("SwicUI","SwicUI")
+local function pair(id,db,class)
+    local function window(name,prefs)
+        local function noop() end
+        return UI.new({id=name,tabs={"Main","Settings"},open=noop,select=noop,redraw=noop},prefs)
+    end
+    local host,settings=window(id,db),window(id.."Settings",{theme=db.theme})
+    local sync=UI.bindThemes(host,settings,db,class)
+    local function check(theme,enabled,follow)
+        assert(host.theme.id==theme and settings.theme.id==theme,host.theme.id)
+        assert(sync:Row().on==enabled)
+        assert(sync.follow==follow)
+    end
+    return sync,check
+end
+SwicUIThemeDB={id="broken",enabled=false}
+local first={theme="parchment"}
+local second={theme="citadel"}
+local a,checkA=pair("First",first,"HUNTER")
+local b,checkB=pair("Second",second,"HUNTER")
+checkA("parchment",false,false)
+a:Toggle()
+checkA("parchment",true,false)
+checkB("citadel",false,false)
+b:Pick("default:art",false)
+checkA("default:art",true,false)
+checkB("default:art",false,false)
+assert(first.theme=="parchment" and second.theme=="default:art")
+b:Toggle()
+a:Pick("HUNTER:art",true)
+checkA("HUNTER:art",true,true)
+checkB("HUNTER:art",true,true)
+assert(not first.classTheme and not second.classTheme)
+-- A character change must not publish the new character's private theme.
+wow.reset()
+UI=wow.loadAddon("SwicUI","SwicUI")
+a,checkA=pair("First",first,"MAGE")
+checkA("MAGE:art",true,true)
+local third={theme="citadel"}
+local c,checkC=pair("Second",third,"MAGE")
+checkC("MAGE:art",true,true)
+c:Toggle()
+checkC("citadel",false,false)
+c:Pick("MAGE",false)
+checkA("MAGE",true,false)
+a:Toggle()
+checkA("parchment",false,false)
+c:Toggle()
+c:Pick("fms",false)
+checkC("fms",false,false)
+assert(SwicUIThemeDB.id=="MAGE")
+c:Pick("invalid",false)
+checkC("fms",false,false)
+assert(SwicUIThemeDB.id=="MAGE")
+print("PASS global theme, private choices, reload, class matching, artwork and host-only themes")

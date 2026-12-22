@@ -284,6 +284,7 @@ local function navigation(f,ui,opts,top)
     local entries = {}
     local function pick(self) opts.sidebar(self.navKey) end
     function f:Navigation(items,active)
+        self.listPage,self.listOrder=nil,nil
         local y = pad/2
         for i,item in ipairs(items) do
             local b = entries[i]
@@ -298,6 +299,7 @@ local function navigation(f,ui,opts,top)
             if item.divider then y = y+pad end
             b.navKey = item.key
             local chosen = item.key==active
+            if chosen then self.listPage,self.listOrder=active,i end
             b:SetPoint("TOPLEFT",0,-y)
             b.divider:SetShown(not not item.divider)
             b.mark:SetShown(chosen)
@@ -773,9 +775,9 @@ function UI.new(opts,db)
     function f:SetVectorArtwork()
         return false
     end
-    function f:SetTheme(id)
+    function f:SetTheme(id,temporary)
         if not UI.hasTheme(id) then return false end
-        db.theme = id
+        if not temporary then db.theme = id end
         if theme.id ~= id then
             local hadCase = theme.frame
             UI.resolveTheme(id,opts,theme)
@@ -798,6 +800,7 @@ function UI.new(opts,db)
 
     f.body, f.foot, f.ui, f.options, f.bar = body, foot, ui, opts, bar
     function f:Layout(tab,compact,text)
+        if not opts.sidebar then self.listPage,self.listOrder=tab,tab end
         self.checklist = opts.standalone and tab==1
         if theme.frame then fitCase() end
         close.tip = opts.closeTip and L(opts.closeTip)

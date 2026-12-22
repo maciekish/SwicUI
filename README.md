@@ -4,6 +4,24 @@ Shared windows, drawers and searchable settings for **World of Warcraft: Forever
 Install it once. Each addon controls its own data, saves and commands. SwicUI
 doesn't open a window of its own.
 
+## Shared themes
+
+In a compatible addon's **Theme** page, turn on **Use global theme** to
+follow the last theme picked in any SwicUI addon on this account. Each
+addon follows independently and starts with sync off. Turning it back off
+restores its own choice. **Match my class** follows the character you
+play, including the clean or artistic style. Preflight's instrument panel
+stays private to Preflight.
+
+## List navigation
+
+Tabs and sidebar pages slide by default. For nested lists, pass the
+current numeric navigation stack size as `depth` to `Render`. Pass
+`scroll` in UI units to restore a saved position when going back.
+Ordinary list refreshes do not start a slide. Hosts that add artwork
+after rendering can use `window:paintSnapshot(row)` to style outgoing
+copies. No clicks are dispatched to these copies.
+
 ## Installation
 
 Use **Install from URL** in WowUp with https://github.com/maciekish/SwicUI,
