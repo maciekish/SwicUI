@@ -13,6 +13,15 @@ restores its own choice. **Match my class** follows the character you
 play, including the clean or artistic style. Preflight's instrument panel
 stays private to Preflight.
 
+## Drawer hover
+
+Hover briefly over a supported header to peek. Move into the drawer to
+read it, click the arrow to keep it open, or move away to collapse it.
+Hosts opt in with `hoverExpand=true` and persist the per-addon switch in
+`db.enabled.expandOnHover` (on unless false). The hover calls `open(1,true)`.
+Check `window:IsPeeking()` for temporary openings. Call `window:ClaimDrawer()`
+when a real alert takes over; it returns true only for an open peek.
+
 ## List navigation
 
 Tabs and sidebar pages slide by default. For nested lists, pass the

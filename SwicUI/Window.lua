@@ -33,7 +33,59 @@ end
 
 -- A sibling, not a child of the window: Escape and ordinary close actions
 -- can hide the whole panel without ever dismissing the bar.
-local function drawerBar(ui,opts,db,layout,toggleDrawer)
+-- The bar's own OnUpdate belongs to host countdowns. Run only during
+-- the dwell or a temporary peek, never while an ordinary drawer is open.
+local function bindHover(f,bar,db,opts,settings,toggle)
+    local driver = CreateFrame("Frame",nil,bar)
+    bar.hoverDriver = driver
+    local peek,elapsed = false,0
+    function f:IsPeeking() return peek end
+    function f:ClaimDrawer()
+        local was = peek
+        peek,elapsed = false,0
+        driver:SetScript("OnUpdate",nil)
+        return was
+    end
+    local function tick(_,dt)
+        if peek then
+            if not f:IsShown() or f:IsClosing() or f:IsDeparting() then
+                f:ClaimDrawer()
+            elseif bar:IsMouseOver() or f:IsMouseOver() or IsMouseButtonDown("LeftButton") then
+                elapsed = 0
+            else
+                elapsed = elapsed+dt
+                if elapsed>=.3 then
+                    f:ClaimDrawer()
+                    f:Slide(f:GetHeight(),0)
+                end
+            end
+        elseif f:IsShown() or not bar:IsMouseOver() or db.enabled.expandOnHover==false
+            or IsMouseButtonDown("LeftButton") then
+            f:ClaimDrawer()
+        else
+            elapsed = elapsed+dt
+            if elapsed>=.18 then
+                peek,elapsed = true,0
+                opts.open(1,true)
+                if not f:IsShown() then f:ClaimDrawer() end
+            end
+        end
+    end
+    local function enter()
+        if not f:IsShown() and db.enabled.expandOnHover~=false then
+            driver:SetScript("OnUpdate",tick)
+        end
+    end
+    -- Moving directly onto a button can bypass the parent's OnEnter.
+    bar:HookScript("OnEnter",enter)
+    settings:HookScript("OnEnter",enter)
+    toggle:HookScript("OnEnter",enter)
+    if bar.progressButton then bar.progressButton:HookScript("OnEnter",enter) end
+    if bar.journalButton then bar.journalButton:HookScript("OnEnter",enter) end
+    bar:HookScript("OnHide",function() f:ClaimDrawer() end)
+end
+
+local function drawerBar(f,ui,opts,db,layout,toggleDrawer)
     local fill,label,button,symbol = ui.fill,ui.label,ui.button,ui.symbol
     local m,c = ui.theme.metrics,ui.theme.colors
     local W,H,B = m.width,m.drawerHeight,m.drawerButton
@@ -262,6 +314,7 @@ local function drawerBar(ui,opts,db,layout,toggleDrawer)
         self:SetMeter(self.ratio or 0)
         self:PointChevron(self.expanded,true)
     end
+    if opts.hoverExpand then bindHover(f,bar,db,opts,settings,toggle) end
     bar:SetScript("OnDragStart",function(self) self:StartMoving() end)
     bar:SetScript("OnDragStop",function(self)
         self:StopMovingOrSizing()
@@ -375,10 +428,11 @@ function UI.new(opts,db)
     local drawer = not opts.sidebar and db.enabled.drawer ~= false
     local closing
     local position
-    local bar = drawerBar(ui,opts,db,function()
+    local bar = drawerBar(f,ui,opts,db,function()
         position()
         if f:IsShown() and not closing and not f:IsDeparting() then opts.redraw() end
     end,function()
+        if f.ClaimDrawer and f:ClaimDrawer() then return end
         if f:IsShown() and not f:IsDeparting() and not closing then
             slideDrawer(f:GetHeight(),0)
         else opts.open(1) end
@@ -650,6 +704,7 @@ function UI.new(opts,db)
     end
     function f:Animate(factory,title,duration)
         local rate = duration and duration > 0 and 2.08/duration or 1
+        if f.ClaimDrawer then f:ClaimDrawer() end
         stopMoving()
         restore()
         card = card or factory(f)
@@ -877,6 +932,7 @@ function UI.new(opts,db)
         end
     end
     f:SetScript("OnHide",function()
+        if f.ClaimDrawer then f:ClaimDrawer() end
         stopMoving()
         restore()
         f:ResetSearch()
