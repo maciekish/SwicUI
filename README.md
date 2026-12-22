@@ -13,6 +13,18 @@ restores its own choice. **Match my class** follows the character you
 play, including the clean or artistic style. Preflight's instrument panel
 stays private to Preflight.
 
+## Shared language
+
+Choose a language or **Automatic** in any compatible addon to change all
+of them immediately on this character. Other characters keep their own
+choices. Before the first shared choice, the first explicit language found
+as addons load takes precedence over automatic defaults.
+
+At login, call `local pick = SwicUI.bindLanguage(id, db.language, apply)`.
+The host's `apply(code, initial)` updates its locale and private fallback.
+On the initial call, skip redrawing windows that are still being built.
+Call `pick(code)` for an explicit language, or `pick(nil)` for Automatic.
+
 ## Drawer hover
 
 Hover briefly over a supported header to peek. Move into the drawer to

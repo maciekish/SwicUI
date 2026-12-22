@@ -3,6 +3,29 @@ local _, UI = ...
 SwicUI = UI
 UI.version = "1.11.0"
 
+-- An explicit Automatic must survive a reload even if a previously
+-- disabled add-on still has a private language from before synchronization.
+local supported = {enUS=true,deDE=true,esES=true,frFR=true,plPL=true,ptBR=true,ruRU=true}
+local languages = {}
+local function pickLanguage(code)
+    if code~=nil and not supported[code] then return end
+    SwicUILanguage = code or "auto"
+    for _,apply in pairs(languages) do
+        local ok,err = pcall(apply,code,false)
+        if not ok then geterrorhandler()(err) end
+    end
+end
+
+function UI.bindLanguage(id,previous,apply)
+    -- Adopt the first explicit legacy preference, never an automatic default.
+    if SwicUILanguage~="auto" and not supported[SwicUILanguage] and supported[previous] then
+        pickLanguage(previous)
+    end
+    languages[id] = apply
+    apply(supported[SwicUILanguage] and SwicUILanguage or nil,true)
+    return pickLanguage
+end
+
 function UI.scalePercent(value)
     return math.max(65, math.min(125, 5*math.floor((tonumber(value) or 75)/5 + .5)))
 end
