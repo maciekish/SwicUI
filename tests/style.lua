@@ -379,6 +379,43 @@ for _,dock in ipairs({"TOP","BOTTOM","LEFT","RIGHT"}) do
 end
 print("PASS explicit zero and blank counts on all drawer edges")
 
+-- Forever may batch textures within a draw layer in either order.
+-- The crest must be behind an addon's ARTWORK logo, including after re-docking.
+local logoPrefs={enabled={drawer=true}}
+local logos={}
+local branded=UI.new({id="Branded",tabs={"Main","Settings"},sideDrawers=true,
+    open=display,select=display,redraw=display,logo=function(parent,x,y,size)
+        local t=parent:CreateTexture(nil,"ARTWORK")
+        t:SetPoint("TOPLEFT",x,-y)
+        t:SetSize(size,size)
+        t:SetTexture("Brand")
+        logos[#logos+1]=t
+    end},logoPrefs)
+for _,dock in ipairs({"LEFT","TOP","RIGHT","BOTTOM","LEFT"}) do
+    logoPrefs.drawerDock,logoPrefs.drawerAnchor=dock,dock
+    assert(branded:SetTheme(dock=="RIGHT" and "parchment" or "HUNTER"))
+    branded:Resize()
+    branded:SetProgress({total=0,missing=0,showEmpty=true},false)
+    local found=0
+    for _,logo in ipairs(logos) do
+        local parent=logo:GetParent()
+        if parent:GetParent()==branded.bar and logo:IsVisible() then
+            found=found+1
+            if branded.bar.side then
+                local m=branded.theme.metrics
+                assert(logo:GetWidth()==m.sideLogo and logo:GetTop()<=parent:GetTop())
+                assert(logo:GetBottom()>parent:GetTop()-m.sideDoneY)
+                local sky=wow.find(function(o)
+                    return o:GetParent()==parent and o:GetHeight()==m.crestHeight and o.kind=="Texture"
+                end)
+                assert(sky.layer=="BACKGROUND","rail scenery can paint over addon artwork")
+            end
+        end
+    end
+    assert(found==1,"expected one visible drawer logo")
+end
+print("PASS vertical drawer logo above scenery through redocking and theme changes")
+
 -- A journal shortcut is opt-in. It fits between the count and the gear,
 -- including on the portrait rail, without changing another host.
 local opened=0

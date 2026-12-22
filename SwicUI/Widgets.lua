@@ -150,7 +150,10 @@ function UI.widgets(opts,theme)
         t:SetTexCoord(unpack(theme.coords[kind]))
     end
     local function backdrop(parent,kind,x,y,w,h)
-        local t = place(parent:CreateTexture(nil,"ARTWORK"),x,y,w,h)
+        -- Host logos use ARTWORK on the same rail. Texture creation
+        -- order within a layer is not a reliable stacking order.
+        local layer = kind=="crest" and "BACKGROUND" or "ARTWORK"
+        local t = place(parent:CreateTexture(nil,layer),x,y,w,h)
         artLayers[t] = kind
         paintArt(t,kind)
         return t
