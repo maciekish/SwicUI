@@ -137,3 +137,66 @@ local members=UI2.inspect.members()
 local n=0
 for _ in pairs(members) do n=n+1 end
 assert(n==40 and members["Name40-FarAway"].unit=="raid40" and members["Me-TestRealm"].unit=="player")
+
+-- Forever can expose three tabs on one trait tree without usable group
+-- currencies. Nodes have individual ranks; the role is not the spec.
+function IsInRaid() return false end
+count,now,queue,roster.party1.guid=2,4000,{},"zother"
+SwicUIInspectDB={}
+local primary,remote={4,21,3},{1,1,26}
+local points={[1]=primary,[2]=remote}
+C_Traits.GetGroupCurrencyInfo=function() return {} end
+C_Traits.GetTreeNodes=function()
+    return {103,2,201,1,202,203,104,204,102,3,4,101,1028}
+end
+local incomplete
+C_Traits.GetNodeInfo=function(id,node)
+    if node==1028 then return {posX=102800,currentRank=0} end
+    if incomplete and node==101 then return end
+    local group=math.floor(node/100)+1
+    local column=node%100
+    return {posX=node*100,currentRank=column==1 and points[id][group] or 0}
+end
+local UI5={};assert(loadfile("SwicUI/Inspect.lua"))("SwicUI",UI5)
+local lookup=UI5.inspect
+lookup.subscribe(function() end)
+advance(2)
+event("INSPECT_READY","zother")
+assert(lookup.get("self").tree==2 and lookup.get("self").spec=="Two","single-tree player had no primary tree")
+assert(lookup.get("zother").tree==3 and lookup.get("zother").spec=="Three","single-tree inspect lost ranks")
+remote[2]=26
+C_Traits.GetGroupCurrencyInfo=function() error("unavailable") end
+advance(60)
+event("INSPECT_READY","zother")
+assert(not lookup.get("zother").tree and lookup.get("zother").talents:match("tie"))
+assert(lookup.get("self").tree==2)
+incomplete=true
+advance(60)
+assert(not lookup.get("self").tree and lookup.get("self").gear[1],"partial nodes should not pick a spec")
+incomplete=false
+C_Traits.GetGroupDisplayInfoByTreeID=nil
+advance(60)
+assert(lookup.get("self").tree==2 and lookup.get("self").talents:find("4/21/3",1,true))
+C_Traits.GetTreeNodes=function() return {1,2,3,4,101} end
+advance(60)
+assert(not lookup.get("self").tree,"ambiguous layout picked a spec")
+C_Traits.GetConfigInfo=function() return nil end
+advance(60)
+assert(not lookup.get("self").tree and lookup.get("self").talents)
+print("PASS Forever single-tree rank fallback, hidden currency, bad data and ties")
+C_Traits.GetConfigInfo=function() return {treeIDs={1}} end
+C_Traits.GetGroupDisplayInfoByTreeID=function()
+    return {{groupID=7},{groupID=8},{groupID=9}}
+end
+C_Traits.GetTreeNodes=function() return {7,8,9} end
+C_Traits.GetNodeInfo=function(id,node)
+    return {ranksPurchased=points[id][node-6],groupIDs={90,node}}
+end
+advance(60)
+assert(lookup.get("self").tree==2 and lookup.get("self").talents=="nodes 4/21/3")
+C_Traits.GetGroupCurrencyInfo=function(_,groups)
+    return {{currencyInfos={{traitCurrencyID=22,spent=7},{traitCurrencyID=23,spent=groups[1]-7}}}}
+end
+C_Traits.GetTraitCurrencyInfo=function(id) return id==23 and 5 or 4 end
+advance(60)
+assert(lookup.get("self").tree==3 and lookup.get("self").talents=="groups 0/1/2")
