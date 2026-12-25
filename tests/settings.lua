@@ -34,6 +34,17 @@ end
 local main=host("Main")
 local w,items,draw=host("Preferences",true)
 assert(w:GetWidth()>main:GetWidth() and not w.bar:IsShown())
+-- A deeply nested button in a checklist must stay below even the
+-- background of Settings. Frame levels alone cannot guarantee that.
+local function checkStack()
+    assert(main:GetFrameStrata()=="HIGH" and w:GetFrameStrata()=="DIALOG",
+        "working panels and Settings must use distinct strata")
+    assert(main:IsToplevel() and w:IsToplevel(),"group each window's descendants")
+    assert(main.viewport.child:GetFrameStrata()=="HIGH")
+    assert(w.viewport.child:GetFrameStrata()=="DIALOG" and w.foot:GetFrameStrata()=="DIALOG")
+    assert(main.bar:GetFrameStrata()=="MEDIUM")
+end
+checkStack()
 local function nav(key) return wow.find(function(o) return o.navKey==key end) end
 local entry=nav(2)
 assert(entry:GetRight()<=w.viewport:GetLeft() and entry:GetLeft()>=w:GetLeft())
@@ -74,7 +85,12 @@ assert(scale==125)
 UIParent:SetSize(640,480)
 w:Fire("OnEvent","DISPLAY_SIZE_CHANGED")
 assert(w:GetWidth()*w:GetScale()<=640 and w:GetHeight()*w:GetScale()<=480)
-w:Hide();w:Show();w:Hide()
+w:Hide();w:Show()
+main:SetDrawer(true)
+checkStack()
+main:SetDrawer(false)
+checkStack()
+w:Hide()
 assert(not w.body:GetScript("OnUpdate") and w:GetAlpha()==1)
 wow.find(function(o) return o.tip=="Settings" end):Click()
 assert(clicked==2 and main:IsShown())

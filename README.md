@@ -84,6 +84,12 @@ validation and persistence. Treat all incoming reports as untrusted.
 
 ## Separate settings windows
 
+SwicUI groups each window with its controls using WoW's top-level frame
+behavior. Main panels and drawers use HIGH, and sidebar Settings windows use
+DIALOG. Custom main windows should use the same stratum as their main panel
+and call `SetToplevel(true)` at construction. Keep child controls parented
+to their window so they inherit that stratum.
+
 Pass `standalone=true` to replace the checklist tab strip with a gear button.
 For the companion window call `SwicUI.new` with its own ID, saved position,
 `enabled.drawer=false` and a `sidebar(key)` callback. Call

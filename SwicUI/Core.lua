@@ -1,7 +1,7 @@
 local _, UI = ...
 -- This is the only exported global. All UI state belongs to individual windows.
 SwicUI = UI
-UI.version = "1.12.0"
+UI.version = "1.12.1"
 
 -- An explicit Automatic must survive a reload even if a previously
 -- disabled add-on still has a private language from before synchronization.

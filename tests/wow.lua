@@ -52,6 +52,12 @@ function Frame:GetParent() return self.parent end
 function Frame:SetParent(parent) self.parent = parent end
 function Frame:SetFrameLevel(level) self.level = level end
 function Frame:GetFrameLevel() return self.level end
+function Frame:SetFrameStrata(name) self.strata=name end
+function Frame:GetFrameStrata()
+    return self.strata or (self.parent and self.parent:GetFrameStrata()) or "MEDIUM"
+end
+function Frame:SetToplevel(on) self.toplevel=on end
+function Frame:IsToplevel() return self.toplevel==true end
 function Frame:SetScript(name, fn) self.scripts[name] = fn end
 function Frame:GetScript(name) return self.scripts[name] end
 function Frame:Fire(name, ...)
@@ -206,7 +212,7 @@ end
 -- Renderer-only properties and client-managed actions not simulated here.
 for method in ([[
     EnableMouseWheel HighlightText RegisterEvent RegisterForClicks RegisterForDrag
-    SetAutoFocus SetClampedToScreen SetCursorPosition SetDrawLayer SetEndPoint SetFrameStrata
+    SetAutoFocus SetClampedToScreen SetCursorPosition SetDrawLayer SetEndPoint
     SetHighlightTexture SetJustifyH SetJustifyV SetMaxLetters SetMovable SetNumeric
     SetRoundLayoutToNearestPixel SetStartPoint SetTextInsets
     SetThickness SetUserPlaced SetVertexColor SetWordWrap StartMoving StopMovingOrSizing

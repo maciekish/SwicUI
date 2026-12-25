@@ -417,7 +417,11 @@ function UI.new(opts,db)
     local place,fill,button,label,symbol = ui.place,ui.fill,ui.button,ui.label,ui.symbol
     local f = CreateFrame("Frame", opts.id.."Panel", UIParent)
     f:Hide()
-    f:SetFrameStrata("DIALOG")
+    -- Keep the entire Settings surface above the deepest working row.
+    -- WoW groups a top-level window's descendants and raises it on focus
+    -- within its own stratum, without manual frame-level bookkeeping.
+    f:SetFrameStrata(opts.sidebar and "DIALOG" or "HIGH")
+    f:SetToplevel(true)
     f:SetClampedToScreen(true)
     f:SetMovable(true)
     f:EnableMouse(true)
